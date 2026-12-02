@@ -215,6 +215,8 @@ model User {
   // Sheet 1: Compliance & Right to Work
   dbsDate                  DateTime?
   dbsUpdateCode            String?
+  dbsOnUpdateService       Boolean?           @default(false)
+  dbsLastCheckedDate       DateTime?
   sponsorshipStatus        String?
   shareCode                String?
   visaExpiryDate           DateTime?
@@ -229,6 +231,7 @@ model User {
 
   // Sheet 2: Staff Driving Details
   drivingLicenceValid      Boolean?           @default(false)
+  drivingLicenceExpiryDate DateTime?
   ownCar                   Boolean?           @default(false)
   carMake                  String?
   carModel                 String?
@@ -236,6 +239,8 @@ model User {
   carRegistration          String?
   carInsuranceVerified     Boolean?           @default(false)
   businessInsurance        Boolean?           @default(false)
+  businessInsuranceExpiryDate DateTime?
+  motExpiryDate            DateTime?
 
   // Additional Sponsorship & Compliance Details
   cosNumber                String?
@@ -262,6 +267,10 @@ model User {
   documents     Document[]     @relation("UserDocuments")
   uploadedDocs  Document[]     @relation("UploadedByUser")
   standByShifts StandByShift[]
+  onboardingsCreated     StaffOnboarding[]         @relation("StaffOnboardingCreatedBy")
+  onboardingsUpdated     StaffOnboarding[]         @relation("StaffOnboardingUpdatedBy")
+  onboardingProfile      StaffOnboarding[]         @relation("StaffOnboardingUser")
+  onboardingDocsUploaded StaffOnboardingDocument[]
 
   permissions UserPermission[]
 
@@ -385,6 +394,11 @@ model User {
   blogLikes                    StaffBlogLike[]              @relation("BlogLikeUser")
   createdFormalNotifications   StaffFormalNotification[]    @relation("FormalNotifCreatedBy")
   notificationAcknowledgements StaffNotificationAck[]       @relation("NotifAckUser")
+
+  // Training Module relations (E-Learning & Face-to-Face Matrix)
+  faceToFaceTrainings          FaceToFaceTrainingRecord[]   @relation("FaceToFaceTrainingUser")
+  faceToFaceUpdated            FaceToFaceTrainingRecord[]   @relation("FaceToFaceTrainingUpdatedBy")
+  elearningMatrices            ElearningTrainingMatrix[]    @relation("ElearningMatrixUploadedBy")
 }
 
 model Team {
@@ -414,6 +428,9 @@ model Document {
   uploadedBy Int // uploaded by which user
 
   fileUrl   String
+  title     String?
+  fileName  String?
+  category  String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -909,6 +926,22 @@ model ServiceSeekerFunding {
   typeOfService   String?
   costNotes       String?
   paymentType     FunderPaymentType
+
+  // Care Plan Funding rates & hours
+  hourlyRate        Float?            @default(0) // How much per hour
+  hoursPerDay       Float?            @default(0) // How many hours per day
+  hasSleepingNight  Boolean           @default(false) // If there is a sleeping night
+  sleepingNightRate Float?            @default(0) // How much per sleeping night shift
+
+  // Payment Status & Version Control
+  status            String            @default("ACTIVE") @db.VarChar(50) // "ACTIVE", "ON_HOLD", "STOPPED"
+  startDate         DateTime?         @db.Date
+  endDate           DateTime?         @db.Date
+  holdReason        String?           @db.VarChar(255) // e.g. "Hospital Admission", "Temporary Suspension", "Family Visit", "Other"
+  holdStartDate     DateTime?         @db.Date
+  holdEndDate       DateTime?         @db.Date
+  isCurrent         Boolean           @default(true)
+
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
@@ -3458,6 +3491,7 @@ model ServiceUserFinancialProfile {
   property                      String?                   @db.VarChar(255)
   movedInDate                   DateTime?                 @db.Date
   rentAmount                    Float?                    @default(0)
+  rentFrequency                 String?                   @default("PCM") @db.VarChar(50) // "PCM" (Per Calendar Month)
   rentPaymentResponsibility     String?                   @db.VarChar(150) // e.g. "Housing Benefit", "Council", "Self", "Family"
   utilitiesPerWeek              Float?                    @default(0)
   utilitiesPaymentResponsibility String?                  @db.VarChar(150) // e.g. "Service User", "Council", "Included"
@@ -3469,6 +3503,10 @@ model ServiceUserFinancialProfile {
   costPerNight                  Float?                    @default(0)
   nightCostPerWeek              Float?                    @default(0)
   supportPaymentResponsibility  String?                   @db.VarChar(150) // e.g. "Local Authority", "ICB / NHS", "Direct Payment"
+  fundingPaymentStatus          String?                   @default("ACTIVE") @db.VarChar(50) // "ACTIVE", "ON_HOLD", "STOPPED"
+  paymentHoldReason             String?                   @db.VarChar(255)
+  paymentHoldStartDate          DateTime?                 @db.Date
+  paymentHoldEndDate            DateTime?                 @db.Date
 
   // Balances Carried Forward
   rentCarriedForward            Float                     @default(0)
@@ -3696,4 +3734,185 @@ model StaffNotificationAck {
   @@index([notificationId])
   @@index([userId])
 }
+
+model StaffOnboarding {
+  id                          Int                       @id @default(autoincrement())
+  name                        String                    // Column A: Name
+  email                       String?
+  phone                       String?
+  positionAppliedFor          String                    // Column B: Position Applied For
+  dateApplied                 DateTime                  // Column C: Date Applied
+  targetStartDate             DateTime?
+  address                     String?                   @db.Text
+  postalCode                  String?
+
+  // Compliance Columns from Excel Sheet (Status & Document URLs)
+  applicationFormStatus       String                    @default("PENDING") // RECEIVED, PENDING, NOT_APPLICABLE, AMBER, RED
+  applicationFormUrl          String?                   @db.Text            // Column D: Application Form
+
+  cvStatus                    String                    @default("PENDING") // RECEIVED, PENDING, NOT_APPLICABLE, AMBER, RED
+  cvUrl                       String?                   @db.Text            // Column E: CV
+
+  interviewInviteStatus       String                    @default("PENDING") // SENT, PENDING, SCHEDULED, AMBER, RED
+  interviewInviteUrl          String?                   @db.Text            // Column F: Interview Invite
+  interviewDate               DateTime?
+
+  interviewRecordsStatus      String                    @default("PENDING") // PASSED, PENDING, FAILED, AMBER, RED
+  interviewRecordsUrl         String?                   @db.Text            // Column G: Interview Records
+  interviewNotes              String?                   @db.Text
+
+  fullEmploymentHistoryStatus String                    @default("PENDING") // VERIFIED, IN_PROGRESS, GAPS_IDENTIFIED, AMBER, RED
+  fullEmploymentHistoryUrl    String?                   @db.Text            // Column H: Full Employment History
+
+  gapsExplainedStatus         String                    @default("PENDING") // EXPLAINED, PENDING, NOT_APPLICABLE, AMBER, RED
+  gapsExplainedNotes          String?                   @db.Text            // Column I: Gaps in Employment Explained
+  gapsExplainedUrl            String?                   @db.Text
+
+  offerLetterStatus           String                    @default("PENDING") // ACCEPTED, SENT, PENDING, DECLINED, AMBER, RED
+  offerLetterUrl              String?                   @db.Text            // Column J: Offer Letter
+
+  // ID Types & Verifications (Columns K-P from Excel Sheet)
+  idTypePhoto1Name            String?                   @default("Passport") // Column K: ID Type (Photo)
+  idTypePhoto1Status          String                    @default("PENDING")  // VERIFIED, PENDING, EXPIRED, AMBER, RED
+  idTypePhoto1Url             String?                   @db.Text
+
+  idTypePhoto2Name            String?                   @default("Driving Licence / BRP") // Column L: ID Type (Photo)
+  idTypePhoto2Status          String                    @default("PENDING")
+  idTypePhoto2Url             String?                   @db.Text
+
+  idTypeAddress1Name          String?                   @default("Proof of Address (Utility/Bank)") // Column M: ID Type
+  idTypeAddress1Status        String                    @default("PENDING")
+  idTypeAddress1Url           String?                   @db.Text
+
+  idTypeAddress2Name          String?                   @default("Proof of NI / Secondary ID") // Column N: ID Type
+  idTypeAddress2Status        String                    @default("PENDING")
+  idTypeAddress2Url           String?                   @db.Text
+
+  idType3Name                 String?                   @default("ID Type 3") // Column O: ID Type
+  idType3Status               String                    @default("PENDING")
+  idType3Url                  String?                   @db.Text
+
+  idType4Name                 String?                   @default("ID Type 4") // Column P: ID Type
+  idType4Status               String                    @default("PENDING")
+  idType4Url                  String?                   @db.Text
+
+  // Copies & References (Columns Q-S from Excel Sheet)
+  copiesStatus                String                    @default("PENDING") // VERIFIED, PENDING, AMBER, RED, NOT_APPLICABLE
+  copiesUrl                   String?                   @db.Text            // Column Q: Copies
+
+  reference1Status            String                    @default("PENDING") // RECEIVED, REQUESTED, PENDING, AMBER, RED, NOT_APPLICABLE
+  reference1Url               String?                   @db.Text            // Column R: Reference 1
+
+  reference2Status            String                    @default("PENDING") // RECEIVED, REQUESTED, PENDING, AMBER, RED, NOT_APPLICABLE
+  reference2Url               String?                   @db.Text            // Column S: Reference 2
+
+  // Additional UK CQC Standard Checks
+  referencesStatus            String                    @default("PENDING") // Legacy summary: 2_RECEIVED, 1_RECEIVED, REQUESTED, PENDING
+  dbsStatus                   String                    @default("PENDING") // CLEAR, IN_PROGRESS, PENDING, AMBER, RED
+  dbsCertificateNumber        String?
+  dbsDate                     DateTime?
+  dbsCertificateUrl           String?                   @db.Text
+
+  rightToWorkStatus           String                    @default("PENDING") // VERIFIED, SHARE_CODE_CHECKED, CITIZEN, PENDING
+  shareCode                   String?
+  visaExpiryDate              DateTime?
+  rightToWorkUrl              String?                   @db.Text
+
+  // Risk Assessment ("If any areas are amber or red, ensure that it has been addressed and a risk assessment completed if necessary")
+  riskAssessmentRequired      Boolean                   @default(false)
+  riskAssessmentCompleted     Boolean                   @default(false)
+  riskAssessmentNotes         String?                   @db.Text
+  riskAssessmentUrl           String?                   @db.Text
+
+  // Status & Archival ("Should a person withdraw from the onboarding process, please move them onto the archived tab, with a reason in the last box")
+  status                      String                    @default("ACTIVE") // ACTIVE, ONBOARDED, ARCHIVED
+  withdrawalReason            String?                   @db.Text           // "reason in the last box"
+  archivedAt                  DateTime?
+
+  // Transfer to Staff Management
+  onboardedAt                 DateTime?
+  transferredToStaffId        Int?                      // Links to User.id once transferred
+  transferredToStaff          User?                     @relation("StaffOnboardingUser", fields: [transferredToStaffId], references: [id], onDelete: SetNull)
+
+  // Audit
+  createdById                 Int
+  createdBy                   User                      @relation("StaffOnboardingCreatedBy", fields: [createdById], references: [id])
+  updatedById                 Int?
+  updatedBy                   User?                     @relation("StaffOnboardingUpdatedBy", fields: [updatedById], references: [id])
+  createdAt                   DateTime                  @default(now())
+  updatedAt                   DateTime                  @updatedAt
+
+  // Supporting Documents
+  documents                   StaffOnboardingDocument[]
+
+  @@index([status])
+  @@index([dateApplied])
+  @@index([transferredToStaffId])
+}
+
+model StaffOnboardingDocument {
+  id                          Int                       @id @default(autoincrement())
+  onboardingId                Int
+  onboarding                  StaffOnboarding           @relation(fields: [onboardingId], references: [id], onDelete: Cascade)
+  category                    String                    // APPLICATION_FORM, CV, INTERVIEW_INVITE, INTERVIEW_RECORD, EMPLOYMENT_HISTORY, OFFER_LETTER, PHOTO_ID_1, PHOTO_ID_2, PROOF_ADDRESS_1, PROOF_ADDRESS_2, DBS, RIGHT_TO_WORK, REFERENCE, RISK_ASSESSMENT, OTHER
+  title                       String
+  fileUrl                     String                    @db.Text
+  fileName                    String
+  fileSize                    String?
+  fileType                    String?
+  uploadedById                Int
+  uploadedBy                  User                      @relation(fields: [uploadedById], references: [id])
+  createdAt                   DateTime                  @default(now())
+  updatedAt                   DateTime                  @updatedAt
+
+  @@index([onboardingId])
+  @@index([category])
+}
+
+// ==========================================
+// STAFF TRAINING MODULE (E-LEARNING & FACE-TO-FACE)
+// ==========================================
+
+model ElearningTrainingMatrix {
+  id           Int      @id @default(autoincrement())
+  month        Int      // 1-12
+  year         Int      // e.g. 2026
+  title        String
+  sourceSite   String?  // External training portal name/URL
+  notes        String?  @db.Text
+  fileUrl      String   @db.Text
+  fileName     String
+  fileSize     String?
+  fileType     String?
+  uploadedById Int
+  uploadedBy   User     @relation("ElearningMatrixUploadedBy", fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([year, month])
+  @@index([uploadedById])
+}
+
+model FaceToFaceTrainingRecord {
+  id                Int       @id @default(autoincrement())
+  userId            Int
+  user              User      @relation("FaceToFaceTrainingUser", fields: [userId], references: [id], onDelete: Cascade)
+  courseKey         String    // MANUAL_HANDLING, FIRE_SAFETY, BASIC_FIRST_AID, PBS, MEDICATION_COMPETENCY, FIRE_WARDEN, AUTISM_AND_LD, CPI, OLIVER_MCGOWAN_TIER_2, MENTAL_HEALTH_FIRST_AID
+  lastCompletedDate DateTime?
+  nextDueDate       DateTime?
+  isNotApplicable   Boolean   @default(false)
+  certificateUrl    String?   @db.Text
+  certificateName   String?
+  notes             String?   @db.Text
+  updatedById       Int?
+  updatedBy         User?     @relation("FaceToFaceTrainingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([userId, courseKey])
+  @@index([userId])
+  @@index([courseKey])
+  @@index([nextDueDate])
+}
+
 

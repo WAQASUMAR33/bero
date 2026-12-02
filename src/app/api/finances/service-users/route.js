@@ -80,6 +80,7 @@ export async function GET(request) {
         property: profile.property || s.address || 'Unassigned',
         movedInDate: profile.movedInDate || s.admission?.startDate || null,
         rentAmount: profile.rentAmount ?? 0,
+        rentFrequency: profile.rentFrequency || 'PCM',
         rentPaymentResponsibility: profile.rentPaymentResponsibility || 'Not Specified',
         utilitiesPerWeek: profile.utilitiesPerWeek ?? 0,
         utilitiesPaymentResponsibility: profile.utilitiesPaymentResponsibility || 'Not Specified',
@@ -87,7 +88,11 @@ export async function GET(request) {
         costPerHour: profile.costPerHour ?? 0,
         costPerWeek: profile.costPerWeek ?? 0,
         sleepingNight: profile.sleepingNight ?? (s.admission?.sleepInNight === 'Yes'),
+        costPerNight: profile.costPerNight ?? 0,
+        nightCostPerWeek: profile.nightCostPerWeek ?? 0,
         supportPaymentResponsibility: profile.supportPaymentResponsibility || 'Not Specified',
+        fundingPaymentStatus: profile.fundingPaymentStatus || 'ACTIVE',
+        paymentHoldReason: profile.paymentHoldReason || null,
         comments: profile.comments || '',
 
         // Financial Balances

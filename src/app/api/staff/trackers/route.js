@@ -51,6 +51,14 @@ export async function GET(request) {
         startDate: true,
         dbsDate: true,
         dbsUpdateCode: true,
+        dbsOnUpdateService: true,
+        dbsLastCheckedDate: true,
+        drivingLicenceValid: true,
+        drivingLicenceExpiryDate: true,
+        ownCar: true,
+        businessInsurance: true,
+        businessInsuranceExpiryDate: true,
+        motExpiryDate: true,
         sponsorshipStatus: true,
         shareCode: true,
         visaExpiryDate: true,
@@ -174,10 +182,15 @@ export async function GET(request) {
     let visaExpiringSoonCount = 0; // within 3 months
     let visaInDateCount = 0;
 
-    // DBS stats
-    let dbsExpiredCount = 0; // 3+ years
-    let dbsExpiringSoonCount = 0; // within 6 months of 3 years
+    // DBS stats (Update Service: annual 1-year check; Standard DBS: 3-year renewal)
+    let dbsExpiredCount = 0;
+    let dbsExpiringSoonCount = 0;
     let dbsInDateCount = 0;
+
+    // Driving compliance stats (MOT, Business Insurance, Driving Licence)
+    let drivingExpiredCount = 0;
+    let drivingExpiringSoonCount = 0;
+    let drivingInDateCount = 0;
 
     const nonSponsoredStatuses = ['British Citizen', 'Irish Citizen', 'Settled Status (ILR)', 'Permanent Resident'];
 
@@ -194,12 +207,41 @@ export async function GET(request) {
         }
       }
 
-      // DBS
-      if (u.dbsDate) {
+      // DBS (Dual Rule: Update Service = Annual, Standard = 3 Years)
+      const isUpdateService = Boolean(u.dbsOnUpdateService || (u.dbsUpdateCode && u.dbsUpdateCode.trim() !== ''));
+      if (isUpdateService) {
+        const refDateStr = u.dbsLastCheckedDate || u.dbsDate;
+        if (!refDateStr) {
+          dbsExpiringSoonCount++;
+        } else {
+          const nextDue = new Date(refDateStr);
+          nextDue.setFullYear(nextDue.getFullYear() + 1);
+          const warnDate = new Date(nextDue);
+          warnDate.setDate(warnDate.getDate() - 30);
+          if (now >= nextDue) dbsExpiredCount++;
+          else if (now >= warnDate) dbsExpiringSoonCount++;
+          else dbsInDateCount++;
+        }
+      } else if (u.dbsDate) {
         const dDate = new Date(u.dbsDate);
         if (dDate <= threeYearsAgo) dbsExpiredCount++;
         else if (dDate <= twoAndHalfYearsAgo) dbsExpiringSoonCount++;
         else dbsInDateCount++;
+      }
+
+      // Driving Compliance (MOT, Business Insurance, Driving Licence)
+      const isDriver = Boolean(u.drivingLicenceValid || u.ownCar || u.drivingLicenceExpiryDate || u.businessInsuranceExpiryDate || u.motExpiryDate);
+      if (isDriver) {
+        const expDates = [u.drivingLicenceExpiryDate, u.businessInsuranceExpiryDate, u.motExpiryDate]
+          .filter(Boolean)
+          .map(d => new Date(d));
+        if (expDates.some(d => d < now)) {
+          drivingExpiredCount++;
+        } else if (expDates.some(d => d <= thirtyDaysFromNow)) {
+          drivingExpiringSoonCount++;
+        } else if (expDates.length > 0) {
+          drivingInDateCount++;
+        }
       }
     });
 
@@ -253,6 +295,11 @@ export async function GET(request) {
           expired: dbsExpiredCount,
           expiringSoon: dbsExpiringSoonCount,
           inDate: dbsInDateCount
+        },
+        driving: {
+          expired: drivingExpiredCount,
+          expiringSoon: drivingExpiringSoonCount,
+          inDate: drivingInDateCount
         },
         pdp: {
           total: pdps.length,

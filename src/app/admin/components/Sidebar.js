@@ -182,6 +182,12 @@ export default function Sidebar({ user }) {
           path: '/admin/staff-management',
         },
         {
+          id: 'staff-onboarding',
+          name: 'Staff Onboarding',
+          permission: 'users.view',
+          path: '/admin/staff/onboarding',
+        },
+        {
           id: 'staff-supervisions',
           name: 'Supervisions',
           permission: 'users.view',
@@ -230,6 +236,19 @@ export default function Sidebar({ user }) {
           path: '/admin/staff-area',
         },
       ],
+    },
+    {
+      id: 'training',
+      name: 'Training',
+      permission: 'users.view',
+      path: '/admin/training',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+        </svg>
+      ),
+      hasArrow: false,
     },
     {
       id: 'staff-area-main',
@@ -644,8 +663,8 @@ export default function Sidebar({ user }) {
     if (item.id === 'finances' || item.id === 'wages') {
       return isAdminRole || user?.role?.name === 'ADMIN';
     }
-    // Emergency reports visible to admin roles
-    if (item.id === 'emergency-reports') {
+    // Emergency reports & Training visible to admin roles
+    if (item.id === 'emergency-reports' || item.id === 'training') {
       return isAdminRole || allPermissions.includes(item.permission);
     }
     return allPermissions.includes(item.permission) || user?.role?.name === 'ADMIN';

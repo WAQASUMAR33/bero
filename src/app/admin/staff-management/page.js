@@ -8,6 +8,7 @@ import Notification from '../components/Notification';
 import FileUpload from '../components/FileUpload';
 import PermissionMatrix from '../components/PermissionMatrix';
 import StaffFileModal from '../components/StaffFileModal';
+import OnboardingTracker from './components/OnboardingTracker';
 import SupervisionsTracker from './components/SupervisionsTracker';
 import AppraisalsTracker from './components/AppraisalsTracker';
 import ProbationTracker from './components/ProbationTracker';
@@ -41,45 +42,164 @@ export default function StaffManagementPage() {
   const router = useRouter();
 
   // Compliance Status Helpers
-  const getDbsStatus = (dateStr) => {
-    if (!dateStr) return { status: 'none', label: 'Not Set', color: 'gray', badge: 'bg-gray-100 text-gray-600 border-gray-200' };
+  // Rule: DBS on Update System -> flagged annually (every 1 year). Other DBS -> flagged every 3 years.
+  const getDbsStatus = (dateStr, onUpdateService, lastCheckedDateStr, updateCode) => {
+    const isUpdate = Boolean(onUpdateService || (updateCode && updateCode.trim() !== ''));
+
+    if (isUpdate) {
+      const checkDateStr = lastCheckedDateStr || dateStr;
+      if (!checkDateStr) {
+        return {
+          status: 'expiring',
+          isUpdateService: true,
+          label: 'Annual Check Due',
+          color: 'amber',
+          badge: 'bg-amber-50 text-amber-800 border-amber-200 ring-1 ring-amber-200 font-semibold',
+          expiryDate: null,
+          rule: 'Update Service (Annual check)',
+        };
+      }
+      const checkDate = new Date(checkDateStr);
+      if (isNaN(checkDate.getTime())) {
+        return {
+          status: 'none',
+          isUpdateService: true,
+          label: 'Invalid Date',
+          color: 'gray',
+          badge: 'bg-gray-100 text-gray-600 border-gray-200',
+          expiryDate: null,
+          rule: 'Update Service (Annual check)',
+        };
+      }
+
+      // Next check due exactly 1 year after checkDate
+      const nextDue = new Date(checkDate);
+      nextDue.setFullYear(nextDue.getFullYear() + 1);
+
+      const warningDate = new Date(nextDue);
+      warningDate.setDate(warningDate.getDate() - 30); // 30-day notice
+
+      const now = new Date();
+      if (now >= nextDue) {
+        return {
+          status: 'expired',
+          isUpdateService: true,
+          label: 'Annual Check Overdue',
+          color: 'red',
+          badge: 'bg-red-50 text-red-700 border-red-200 ring-1 ring-red-200 font-semibold',
+          expiryDate: nextDue.toLocaleDateString(),
+          rule: 'Update Service (Annual check)',
+        };
+      }
+      if (now >= warningDate) {
+        const daysLeft = Math.ceil((nextDue - now) / (1000 * 60 * 60 * 24));
+        return {
+          status: 'expiring',
+          isUpdateService: true,
+          label: `Check Due in ${daysLeft}d`,
+          color: 'amber',
+          badge: 'bg-amber-50 text-amber-700 border-amber-200 ring-1 ring-amber-200 font-semibold',
+          expiryDate: nextDue.toLocaleDateString(),
+          rule: 'Update Service (Annual check)',
+        };
+      }
+      return {
+        status: 'valid',
+        isUpdateService: true,
+        label: 'Update Svc (Active)',
+        color: 'green',
+        badge: 'bg-green-50 text-green-700 border-green-200 ring-1 ring-green-200 font-semibold',
+        expiryDate: nextDue.toLocaleDateString(),
+        rule: 'Update Service (Annual check)',
+      };
+    }
+
+    // Standard DBS (flagged every 3 years)
+    if (!dateStr) return { status: 'none', isUpdateService: false, label: 'Not Set', color: 'gray', badge: 'bg-gray-100 text-gray-600 border-gray-200', rule: 'Standard (3-Year Renewal)' };
     const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return { status: 'none', label: 'Invalid Date', color: 'gray', badge: 'bg-gray-100 text-gray-600 border-gray-200' };
-    
-    // DBS checks expire 3 years from check date
+    if (isNaN(date.getTime())) return { status: 'none', isUpdateService: false, label: 'Invalid Date', color: 'gray', badge: 'bg-gray-100 text-gray-600 border-gray-200', rule: 'Standard (3-Year Renewal)' };
+
     const expiry = new Date(date);
     expiry.setFullYear(expiry.getFullYear() + 3);
-    
-    // 6 months before expiry
+
     const warningDate = new Date(expiry);
     warningDate.setMonth(warningDate.getMonth() - 6);
-    
+
     const now = new Date();
-    
     if (now >= expiry) {
-      return { 
-        status: 'expired', 
-        label: 'Expired (3+ Yrs)', 
-        color: 'red', 
+      return {
+        status: 'expired',
+        isUpdateService: false,
+        label: 'Expired (3+ Yrs)',
+        color: 'red',
         badge: 'bg-red-50 text-red-700 border-red-200 ring-1 ring-red-200 font-semibold',
-        expiryDate: expiry.toLocaleDateString()
+        expiryDate: expiry.toLocaleDateString(),
+        rule: 'Standard (3-Year Renewal)',
       };
     }
     if (now >= warningDate) {
-      return { 
-        status: 'expiring', 
-        label: 'Expires in < 6 Mos', 
-        color: 'amber', 
+      return {
+        status: 'expiring',
+        isUpdateService: false,
+        label: 'Expires in < 6 Mos',
+        color: 'amber',
         badge: 'bg-amber-50 text-amber-700 border-amber-200 ring-1 ring-amber-200 font-semibold',
-        expiryDate: expiry.toLocaleDateString()
+        expiryDate: expiry.toLocaleDateString(),
+        rule: 'Standard (3-Year Renewal)',
       };
     }
-    return { 
-      status: 'valid', 
-      label: 'In Date', 
-      color: 'green', 
+    return {
+      status: 'valid',
+      isUpdateService: false,
+      label: 'In Date',
+      color: 'green',
       badge: 'bg-green-50 text-green-700 border-green-200 ring-1 ring-green-200 font-semibold',
-      expiryDate: expiry.toLocaleDateString()
+      expiryDate: expiry.toLocaleDateString(),
+      rule: 'Standard (3-Year Renewal)',
+    };
+  };
+
+  // Driving expiry status helper (MOT, Business Insurance, Driving Licence)
+  const getExpiryStatus = (dateStr) => {
+    if (!dateStr) return { status: 'none', label: 'Not Set', shortLabel: 'Not Set', color: 'gray', badge: 'bg-gray-100 text-gray-500 border-gray-200', daysRemaining: null };
+    const expiry = new Date(dateStr);
+    if (isNaN(expiry.getTime())) return { status: 'none', label: 'Invalid Date', shortLabel: 'Invalid', color: 'gray', badge: 'bg-gray-100 text-gray-500 border-gray-200', daysRemaining: null };
+
+    const now = new Date();
+    const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const expMidnight = new Date(expiry.getFullYear(), expiry.getMonth(), expiry.getDate());
+    const daysRemaining = Math.ceil((expMidnight.getTime() - nowMidnight.getTime()) / (1000 * 60 * 60 * 24));
+
+    if (daysRemaining < 0) {
+      return {
+        status: 'expired',
+        label: `Expired (${Math.abs(daysRemaining)}d ago)`,
+        shortLabel: 'Expired',
+        color: 'red',
+        badge: 'bg-red-50 text-red-700 border-red-200 ring-1 ring-red-200 font-semibold',
+        expiryDate: expiry.toLocaleDateString(),
+        daysRemaining
+      };
+    }
+    if (daysRemaining <= 30) {
+      return {
+        status: 'expiring',
+        label: `Due in ${daysRemaining}d`,
+        shortLabel: `Due in ${daysRemaining}d`,
+        color: 'amber',
+        badge: 'bg-amber-50 text-amber-700 border-amber-200 ring-1 ring-amber-200 font-semibold',
+        expiryDate: expiry.toLocaleDateString(),
+        daysRemaining
+      };
+    }
+    return {
+      status: 'valid',
+      label: 'In Date',
+      shortLabel: 'In Date',
+      color: 'green',
+      badge: 'bg-green-50 text-green-700 border-green-200 ring-1 ring-green-200 font-semibold',
+      expiryDate: expiry.toLocaleDateString(),
+      daysRemaining
     };
   };
 
@@ -159,12 +279,15 @@ export default function StaffManagementPage() {
     // Step 3: Compliance & Right to Work
     dbsDate: '',
     dbsUpdateCode: '',
+    dbsOnUpdateService: false,
+    dbsLastCheckedDate: '',
     sponsorshipStatus: '',
     shareCode: '',
     visaExpiryDate: '',
 
     // Step 4: Driving Details
     drivingLicenceValid: false,
+    drivingLicenceExpiryDate: '',
     ownCar: false,
     carMake: '',
     carModel: '',
@@ -172,6 +295,8 @@ export default function StaffManagementPage() {
     carRegistration: '',
     carInsuranceVerified: false,
     businessInsurance: false,
+    businessInsuranceExpiryDate: '',
+    motExpiryDate: '',
 
     // Step 5: Next of Kin, Health & Access
     emergencyName: '',
@@ -256,8 +381,12 @@ export default function StaffManagementPage() {
       if (typeof window !== 'undefined') {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get('tab');
-        if (tab && ['staff', 'supervisions', 'appraisals', 'probation', 'sponsorship', 'pdp'].includes(tab)) {
+        if (tab && ['staff', 'onboarding', 'supervisions', 'appraisals', 'probation', 'sponsorship', 'pdp'].includes(tab)) {
           setMainActiveTab(tab);
+        }
+        const viewStaff = params.get('viewStaff');
+        if (viewStaff && !isNaN(parseInt(viewStaff))) {
+          setViewStaffId(parseInt(viewStaff));
         }
       }
     } else {
@@ -685,12 +814,15 @@ export default function StaffManagementPage() {
       // Step 3: Compliance & Right to Work
       dbsDate: formatDateForInput(staffMember.dbsDate),
       dbsUpdateCode: staffMember.dbsUpdateCode || '',
+      dbsOnUpdateService: Boolean(staffMember.dbsOnUpdateService),
+      dbsLastCheckedDate: formatDateForInput(staffMember.dbsLastCheckedDate),
       sponsorshipStatus: staffMember.sponsorshipStatus || '',
       shareCode: staffMember.shareCode || '',
       visaExpiryDate: formatDateForInput(staffMember.visaExpiryDate),
 
       // Step 4: Driving Details
       drivingLicenceValid: Boolean(staffMember.drivingLicenceValid),
+      drivingLicenceExpiryDate: formatDateForInput(staffMember.drivingLicenceExpiryDate),
       ownCar: Boolean(staffMember.ownCar),
       carMake: staffMember.carMake || '',
       carModel: staffMember.carModel || '',
@@ -698,6 +830,8 @@ export default function StaffManagementPage() {
       carRegistration: staffMember.carRegistration || '',
       carInsuranceVerified: Boolean(staffMember.carInsuranceVerified),
       businessInsurance: Boolean(staffMember.businessInsurance),
+      businessInsuranceExpiryDate: formatDateForInput(staffMember.businessInsuranceExpiryDate),
+      motExpiryDate: formatDateForInput(staffMember.motExpiryDate),
 
       // Step 5: Next of Kin, Health & Access
       emergencyName: staffMember.emergencyName || '',
@@ -771,6 +905,9 @@ export default function StaffManagementPage() {
                 onTabChange={handleTabChange}
               />
 
+              {mainActiveTab === 'onboarding' && (
+                <OnboardingTracker currentUser={user} onViewStaff={id => setViewStaffId(id)} onTransferred={() => fetchStaff()} />
+              )}
               {mainActiveTab === 'supervisions' && (
                 <SupervisionsTracker currentUser={user} onViewStaff={id => setViewStaffId(id)} />
               )}
@@ -971,19 +1108,21 @@ export default function StaffManagementPage() {
                     }`}
                   >
                     <span>Compliance & Visas</span>
-                    {displayedStaff.filter(s => {
-                      const dbs = getDbsStatus(s.dbsDate);
-                      const visa = getVisaStatus(s.visaExpiryDate, s.sponsorshipStatus);
-                      return dbs.status === 'expired' || dbs.status === 'expiring' || visa.status === 'expired' || visa.status === 'expiring';
-                    }).length > 0 && (
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold animate-pulse">
-                        {displayedStaff.filter(s => {
-                          const dbs = getDbsStatus(s.dbsDate);
-                          const visa = getVisaStatus(s.visaExpiryDate, s.sponsorshipStatus);
-                          return dbs.status === 'expired' || dbs.status === 'expiring' || visa.status === 'expired' || visa.status === 'expiring';
-                        }).length} Alert
-                      </span>
-                    )}
+                    {(() => {
+                      const complianceAlertCount = displayedStaff.filter(s => {
+                        const dbs = getDbsStatus(s.dbsDate, s.dbsOnUpdateService, s.dbsLastCheckedDate, s.dbsUpdateCode);
+                        const visa = getVisaStatus(s.visaExpiryDate, s.sponsorshipStatus);
+                        return dbs.status === 'expired' || dbs.status === 'expiring' || visa.status === 'expired' || visa.status === 'expiring';
+                      }).length;
+                      if (complianceAlertCount > 0) {
+                        return (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold animate-pulse">
+                            {complianceAlertCount} Alert
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </button>
                   <button
                     onClick={() => setActiveTableView('driving')}
@@ -995,8 +1134,25 @@ export default function StaffManagementPage() {
                   >
                     <span>Driving Details</span>
                     <span className={`text-xs px-2 py-0.5 rounded-full ${activeTableView === 'driving' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'}`}>
-                      {displayedStaff.filter(s => s.drivingLicenceValid || s.ownCar).length}
+                      {displayedStaff.filter(s => s.drivingLicenceValid || s.ownCar || s.drivingLicenceExpiryDate || s.businessInsuranceExpiryDate || s.motExpiryDate).length}
                     </span>
+                    {(() => {
+                      const alertCount = displayedStaff.filter(s => {
+                        if (!s.drivingLicenceValid && !s.ownCar && !s.drivingLicenceExpiryDate && !s.businessInsuranceExpiryDate && !s.motExpiryDate) return false;
+                        const l = getExpiryStatus(s.drivingLicenceExpiryDate);
+                        const i = getExpiryStatus(s.businessInsuranceExpiryDate);
+                        const m = getExpiryStatus(s.motExpiryDate);
+                        return l.status === 'expired' || l.status === 'expiring' || i.status === 'expired' || i.status === 'expiring' || m.status === 'expired' || m.status === 'expiring';
+                      }).length;
+                      if (alertCount > 0) {
+                        return (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-500 text-white" title={`${alertCount} staff have driving docs expiring or expired`}>
+                            {alertCount} Alert
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
                   </button>
                   <button
                     onClick={() => setActiveTableView('health')}
@@ -1044,12 +1200,11 @@ export default function StaffManagementPage() {
                         )}
                         {activeTableView === 'driving' && (
                           <>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Valid Licence</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Owns Car</th>
+                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Driving Licence & Expiry</th>
+                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Business Insurance</th>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Vehicle Details</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Registration</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Car Insurance</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Business Cover</th>
+                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">MOT Expiry</th>
+                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Compliance Status</th>
                           </>
                         )}
                         {activeTableView === 'compliance' && (
@@ -1077,7 +1232,7 @@ export default function StaffManagementPage() {
                     <tbody className="bg-white divide-y divide-gray-100">
                       {filteredStaff.length === 0 ? (
                         <tr>
-                          <td colSpan={activeTableView === 'driving' ? 8 : activeTableView === 'employment' ? 8 : activeTableView === 'health' ? 8 : 7} className="px-6 py-12 text-center text-gray-500">
+                          <td colSpan={activeTableView === 'driving' ? 7 : activeTableView === 'employment' ? 8 : activeTableView === 'health' ? 8 : 7} className="px-6 py-12 text-center text-gray-500">
                             <div className="flex flex-col items-center justify-center">
                               <svg className="w-12 h-12 text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.653-.146-1.283-.423-1.848M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.653.146-1.283.423-1.848m0 0A9.002 9.002 0 0112 9m6.003 9c-.52-.746-1.229-1.38-2.06-1.896m2.06 1.896a3 3 0 00-5.356-1.857M12 12a3 3 0 100-6 3 3 0 000 6z" />
@@ -1095,8 +1250,11 @@ export default function StaffManagementPage() {
                         </tr>
                       ) : (
                         filteredStaff.map((member) => {
-                          const dbs = getDbsStatus(member.dbsDate);
+                          const dbs = getDbsStatus(member.dbsDate, member.dbsOnUpdateService, member.dbsLastCheckedDate, member.dbsUpdateCode);
                           const visa = getVisaStatus(member.visaExpiryDate, member.sponsorshipStatus);
+                          const licenceExp = getExpiryStatus(member.drivingLicenceExpiryDate);
+                          const insuranceExp = getExpiryStatus(member.businessInsuranceExpiryDate);
+                          const motExp = getExpiryStatus(member.motExpiryDate);
 
                           return (
                             <tr key={member.id} className="hover:bg-gray-50 transition-colors duration-200">
@@ -1219,60 +1377,143 @@ export default function StaffManagementPage() {
                               {/* DRIVING VIEW */}
                               {activeTableView === 'driving' && (
                                 <>
+                                  {/* 1. Driving Licence & Expiry */}
                                   <td className="px-6 py-4 whitespace-nowrap">
-                                    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg border ${
-                                      member.drivingLicenceValid 
-                                        ? 'bg-green-50 text-green-700 border-green-200' 
-                                        : 'bg-gray-100 text-gray-600 border-gray-200'
-                                    }`}>
-                                      {member.drivingLicenceValid ? 'Valid' : 'None'}
-                                    </span>
+                                    <div className="flex flex-col">
+                                      {member.drivingLicenceValid || member.drivingLicenceExpiryDate ? (
+                                        <>
+                                          <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-lg border w-max ${licenceExp.badge}`}>
+                                            <span className={`w-2 h-2 rounded-full mr-1.5 ${
+                                              licenceExp.color === 'green' ? 'bg-green-500' : licenceExp.color === 'amber' ? 'bg-amber-500' : licenceExp.color === 'red' ? 'bg-red-500' : 'bg-gray-400'
+                                            }`}></span>
+                                            {licenceExp.status !== 'none' ? licenceExp.label : 'Valid Licence'}
+                                          </span>
+                                          <span className="text-[11px] text-gray-500 mt-0.5">
+                                            {member.drivingLicenceExpiryDate ? `Expires: ${new Date(member.drivingLicenceExpiryDate).toLocaleDateString()}` : 'No date set'}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <span className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-500 border border-gray-200 w-max">
+                                          No Licence
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
+
+                                  {/* 2. Business Insurance */}
                                   <td className="px-6 py-4 whitespace-nowrap">
-                                    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg border ${
-                                      member.ownCar 
-                                        ? 'bg-blue-50 text-blue-700 border-blue-200' 
-                                        : 'bg-gray-100 text-gray-600 border-gray-200'
-                                    }`}>
-                                      {member.ownCar ? 'Yes' : 'No'}
-                                    </span>
+                                    <div className="flex flex-col">
+                                      {member.businessInsurance || member.businessInsuranceExpiryDate ? (
+                                        <>
+                                          <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-lg border w-max ${insuranceExp.badge}`}>
+                                            <span className={`w-2 h-2 rounded-full mr-1.5 ${
+                                              insuranceExp.color === 'green' ? 'bg-green-500' : insuranceExp.color === 'amber' ? 'bg-amber-500' : insuranceExp.color === 'red' ? 'bg-red-500' : 'bg-gray-400'
+                                            }`}></span>
+                                            {insuranceExp.status !== 'none' ? insuranceExp.label : 'Business Class'}
+                                          </span>
+                                          <span className="text-[11px] text-gray-500 mt-0.5">
+                                            {member.businessInsuranceExpiryDate ? `Expires: ${new Date(member.businessInsuranceExpiryDate).toLocaleDateString()}` : 'Policy date not set'}
+                                          </span>
+                                        </>
+                                      ) : member.carInsuranceVerified ? (
+                                        <div className="flex flex-col">
+                                          <span className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-700 border border-amber-200 w-max">
+                                            Standard Only
+                                          </span>
+                                          <span className="text-[10px] text-amber-600 mt-0.5">Needs Business Cover</span>
+                                        </div>
+                                      ) : (
+                                        <span className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg bg-gray-100 text-gray-500 border border-gray-200 w-max">
+                                          Not Covered
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
+
+                                  {/* 3. Vehicle Details */}
                                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                                    {member.carMake || member.carModel ? (
-                                      <div>
-                                        <div className="font-medium text-gray-900">{member.carMake} {member.carModel}</div>
-                                        {member.carColour && <div className="text-xs text-gray-500">Colour: {member.carColour}</div>}
+                                    {member.ownCar || member.carRegistration || member.carMake ? (
+                                      <div className="flex flex-col space-y-1">
+                                        <div className="font-medium text-gray-900">
+                                          {member.carMake || member.carModel ? `${member.carMake || ''} ${member.carModel || ''}`.trim() : 'Personal Car'}
+                                        </div>
+                                        {member.carRegistration && (
+                                          <span className="inline-flex items-center px-2 py-0.5 text-xs font-bold font-mono tracking-wider rounded border border-amber-300 bg-amber-100 text-gray-900 shadow-sm w-max">
+                                            {member.carRegistration}
+                                          </span>
+                                        )}
                                       </div>
                                     ) : (
-                                      <span className="text-xs text-gray-400">—</span>
+                                      <span className="text-xs text-gray-400">No Car</span>
                                     )}
                                   </td>
+
+                                  {/* 4. MOT Expiry */}
                                   <td className="px-6 py-4 whitespace-nowrap">
-                                    {member.carRegistration ? (
-                                      <span className="inline-flex items-center px-2.5 py-1 text-xs font-bold font-mono tracking-wider rounded border border-amber-300 bg-amber-100 text-gray-900 shadow-sm">
-                                        {member.carRegistration}
-                                      </span>
-                                    ) : (
-                                      <span className="text-xs text-gray-400">—</span>
-                                    )}
+                                    <div className="flex flex-col">
+                                      {member.ownCar || member.motExpiryDate ? (
+                                        <>
+                                          <span className={`inline-flex items-center px-2.5 py-1 text-xs rounded-lg border w-max ${motExp.badge}`}>
+                                            <span className={`w-2 h-2 rounded-full mr-1.5 ${
+                                              motExp.color === 'green' ? 'bg-green-500' : motExp.color === 'amber' ? 'bg-amber-500' : motExp.color === 'red' ? 'bg-red-500' : 'bg-gray-400'
+                                            }`}></span>
+                                            {motExp.status !== 'none' ? motExp.label : 'MOT Not Set'}
+                                          </span>
+                                          <span className="text-[11px] text-gray-500 mt-0.5">
+                                            {member.motExpiryDate ? `Due: ${new Date(member.motExpiryDate).toLocaleDateString()}` : 'Date not set'}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <span className="text-xs text-gray-400">—</span>
+                                      )}
+                                    </div>
                                   </td>
+
+                                  {/* 5. Overall Driving Compliance Status */}
                                   <td className="px-6 py-4 whitespace-nowrap">
-                                    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg border ${
-                                      member.carInsuranceVerified 
-                                        ? 'bg-green-50 text-green-700 border-green-200' 
-                                        : 'bg-amber-50 text-amber-700 border-amber-200'
-                                    }`}>
-                                      {member.carInsuranceVerified ? 'Verified' : 'Pending'}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 whitespace-nowrap">
-                                    <span className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg border ${
-                                      member.businessInsurance 
-                                        ? 'bg-green-50 text-green-700 border-green-200' 
-                                        : 'bg-gray-100 text-gray-600 border-gray-200'
-                                    }`}>
-                                      {member.businessInsurance ? 'Business Class' : 'Standard'}
-                                    </span>
+                                    {(() => {
+                                      const isDriver = member.drivingLicenceValid || member.ownCar || member.drivingLicenceExpiryDate || member.businessInsuranceExpiryDate || member.motExpiryDate;
+                                      if (!isDriver) {
+                                        return (
+                                          <span className="inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-lg bg-gray-100 text-gray-500 border border-gray-200">
+                                            Non-Driver
+                                          </span>
+                                        );
+                                      }
+                                      const hasExpired = licenceExp.status === 'expired' || insuranceExp.status === 'expired' || motExp.status === 'expired';
+                                      const hasExpiring = licenceExp.status === 'expiring' || insuranceExp.status === 'expiring' || motExp.status === 'expiring';
+                                      const hasMissing = licenceExp.status === 'none' || (member.ownCar && (insuranceExp.status === 'none' || motExp.status === 'none'));
+
+                                      if (hasExpired) {
+                                        return (
+                                          <span className="inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-lg bg-red-100 text-red-800 border border-red-300 ring-1 ring-red-200">
+                                            <span className="w-2 h-2 rounded-full mr-1.5 bg-red-600 animate-pulse"></span>
+                                            Action Required
+                                          </span>
+                                        );
+                                      }
+                                      if (hasExpiring) {
+                                        return (
+                                          <span className="inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-100 text-amber-800 border border-amber-300 ring-1 ring-amber-200">
+                                            <span className="w-2 h-2 rounded-full mr-1.5 bg-amber-600"></span>
+                                            Renewal Due
+                                          </span>
+                                        );
+                                      }
+                                      if (hasMissing) {
+                                        return (
+                                          <span className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-lg bg-orange-50 text-orange-700 border border-orange-200">
+                                            Incomplete Docs
+                                          </span>
+                                        );
+                                      }
+                                      return (
+                                        <span className="inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-lg bg-green-100 text-green-800 border border-green-300">
+                                          <span className="w-2 h-2 rounded-full mr-1.5 bg-green-600"></span>
+                                          All In Date
+                                        </span>
+                                      );
+                                    })()}
                                   </td>
                                 </>
                               )}
@@ -1288,9 +1529,17 @@ export default function StaffManagementPage() {
                                         }`}></span>
                                         {dbs.label}
                                       </span>
+                                      <span className="text-[10px] text-gray-500 font-semibold mt-0.5">
+                                        {dbs.rule}
+                                      </span>
                                       {member.dbsDate && (
-                                        <span className="text-[11px] text-gray-500 mt-1">
-                                          Date: {new Date(member.dbsDate).toLocaleDateString()}
+                                        <span className="text-[11px] text-gray-500">
+                                          Issued: {new Date(member.dbsDate).toLocaleDateString()}
+                                        </span>
+                                      )}
+                                      {member.dbsLastCheckedDate && (
+                                        <span className="text-[11px] text-indigo-600 font-medium">
+                                          Checked: {new Date(member.dbsLastCheckedDate).toLocaleDateString()}
                                         </span>
                                       )}
                                       {dbs.expiryDate && (
@@ -1935,11 +2184,13 @@ export default function StaffManagementPage() {
                             <h4 className="text-base font-bold text-gray-900 flex items-center space-x-2">
                               <span>DBS (Disclosure & Barring Service)</span>
                             </h4>
-                            <span className="text-xs text-gray-500">Valid for 3 years</span>
+                            <span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full font-semibold">
+                              {formData.dbsOnUpdateService || formData.dbsUpdateCode ? 'Annual Update Check' : '3-Year DBS Renewal'}
+                            </span>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">DBS Check Date</label>
+                              <label className="block text-sm font-semibold text-gray-700 mb-1">DBS Certificate Date</label>
                               <input
                                 type="date"
                                 value={formData.dbsDate}
@@ -1952,16 +2203,59 @@ export default function StaffManagementPage() {
                               <input
                                 type="text"
                                 value={formData.dbsUpdateCode}
-                                onChange={(e) => setFormData({ ...formData, dbsUpdateCode: e.target.value })}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setFormData({
+                                    ...formData,
+                                    dbsUpdateCode: val,
+                                    dbsOnUpdateService: val.trim() ? true : formData.dbsOnUpdateService
+                                  });
+                                }}
                                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 font-mono"
                                 placeholder="C123456789"
                               />
                             </div>
                           </div>
 
+                          {/* Update Service Enrolment Toggle & Last Checked */}
+                          <div className="p-4 bg-indigo-50/60 rounded-xl border border-indigo-100 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-sm font-bold text-indigo-950">DBS On Update System</p>
+                                <p className="text-xs text-indigo-700">Flagged annually (every 1 year) instead of 3-year certificate renewal</p>
+                              </div>
+                              <label className="relative inline-flex items-center cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={formData.dbsOnUpdateService}
+                                  onChange={(e) => setFormData({ ...formData, dbsOnUpdateService: e.target.checked })}
+                                  className="sr-only peer"
+                                />
+                                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#224fa6]"></div>
+                              </label>
+                            </div>
+
+                            {formData.dbsOnUpdateService && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-indigo-100 animate-in fade-in">
+                                <div>
+                                  <label className="block text-xs font-semibold text-indigo-950 mb-1">Last Online Check Date</label>
+                                  <input
+                                    type="date"
+                                    value={formData.dbsLastCheckedDate}
+                                    onChange={(e) => setFormData({ ...formData, dbsLastCheckedDate: e.target.value })}
+                                    className="w-full px-3 py-2 border border-indigo-200 rounded-lg focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 text-sm"
+                                  />
+                                </div>
+                                <div className="text-xs text-indigo-700 flex items-center pt-3">
+                                  <span>ℹ️ Status checks are flagged for renewal 12 months from this date.</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
                           {/* Live DBS Status Indicator */}
                           {(() => {
-                            const dbs = getDbsStatus(formData.dbsDate);
+                            const dbs = getDbsStatus(formData.dbsDate, formData.dbsOnUpdateService, formData.dbsLastCheckedDate, formData.dbsUpdateCode);
                             return (
                               <div className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
                                 dbs.color === 'green' ? 'bg-green-50 text-green-800 border-green-200' :
@@ -1975,7 +2269,7 @@ export default function StaffManagementPage() {
                                     dbs.color === 'amber' ? 'bg-amber-500' :
                                     dbs.color === 'red' ? 'bg-red-500' : 'bg-gray-400'
                                   }`}></span>
-                                  <span className="font-bold">DBS Status: {dbs.label}</span>
+                                  <span className="font-bold">DBS Status: {dbs.label} ({dbs.rule})</span>
                                 </div>
                                 <div>
                                   {dbs.expiryDate ? (
@@ -2076,7 +2370,7 @@ export default function StaffManagementPage() {
                         <div className="p-5 bg-white rounded-xl border border-gray-200 shadow-sm space-y-4">
                           <div className="border-b pb-3">
                             <h4 className="text-base font-bold text-gray-900">Driving Eligibility & Vehicle Information</h4>
-                            <p className="text-xs text-gray-500 mt-0.5">Capture driver licence status and vehicle details for community care runs</p>
+                            <p className="text-xs text-gray-500 mt-0.5">Capture driver licence status, vehicle details, MOT, and business insurance expiry dates</p>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2113,10 +2407,33 @@ export default function StaffManagementPage() {
                             </div>
                           </div>
 
+                          {/* Driving Licence Expiry Date */}
+                          {formData.drivingLicenceValid && (
+                            <div className="p-4 bg-blue-50/40 rounded-xl border border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in">
+                              <div className="w-full sm:max-w-xs">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Driving Licence Expiry Date</label>
+                                <input
+                                  type="date"
+                                  value={formData.drivingLicenceExpiryDate}
+                                  onChange={(e) => setFormData({ ...formData, drivingLicenceExpiryDate: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 text-sm"
+                                />
+                              </div>
+                              {(() => {
+                                const exp = getExpiryStatus(formData.drivingLicenceExpiryDate);
+                                return (
+                                  <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${exp.badge}`}>
+                                    Licence Status: <strong>{exp.label}</strong>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          )}
+
                           {/* Vehicle Details */}
                           {formData.ownCar && (
                             <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100 space-y-4 animate-in fade-in">
-                              <h5 className="text-xs font-bold text-[#224fa6] uppercase tracking-wider">Vehicle Specifications</h5>
+                              <h5 className="text-xs font-bold text-[#224fa6] uppercase tracking-wider">Vehicle Specifications & MOT</h5>
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                 <div>
                                   <label className="block text-xs font-semibold text-gray-700 mb-1">Make of Car</label>
@@ -2159,6 +2476,27 @@ export default function StaffManagementPage() {
                                   />
                                 </div>
                               </div>
+
+                              {/* MOT Expiry Input */}
+                              <div className="pt-2 border-t border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                <div className="w-full sm:max-w-xs">
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">MOT Expiry Date</label>
+                                  <input
+                                    type="date"
+                                    value={formData.motExpiryDate}
+                                    onChange={(e) => setFormData({ ...formData, motExpiryDate: e.target.value })}
+                                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 text-sm"
+                                  />
+                                </div>
+                                {(() => {
+                                  const exp = getExpiryStatus(formData.motExpiryDate);
+                                  return (
+                                    <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${exp.badge}`}>
+                                      MOT Status: <strong>{exp.label}</strong>
+                                    </div>
+                                  );
+                                })()}
+                              </div>
                             </div>
                           )}
 
@@ -2196,6 +2534,29 @@ export default function StaffManagementPage() {
                               </label>
                             </div>
                           </div>
+
+                          {/* Business Insurance Expiry Date */}
+                          {formData.businessInsurance && (
+                            <div className="p-4 bg-green-50/40 rounded-xl border border-green-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in">
+                              <div className="w-full sm:max-w-xs">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Business Insurance Expiry Date</label>
+                                <input
+                                  type="date"
+                                  value={formData.businessInsuranceExpiryDate}
+                                  onChange={(e) => setFormData({ ...formData, businessInsuranceExpiryDate: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 text-sm"
+                                />
+                              </div>
+                              {(() => {
+                                const exp = getExpiryStatus(formData.businessInsuranceExpiryDate);
+                                return (
+                                  <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${exp.badge}`}>
+                                    Insurance Status: <strong>{exp.label}</strong>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -2722,10 +3083,15 @@ export default function StaffManagementPage() {
                     {editActiveTab === 'compliance' && (
                       <div className="space-y-4">
                         <div className="p-5 bg-white rounded-xl border border-gray-200 shadow-sm space-y-4">
-                          <h4 className="text-base font-bold text-gray-900 border-b pb-2">DBS Information</h4>
+                          <div className="flex items-center justify-between border-b pb-2">
+                            <h4 className="text-base font-bold text-gray-900">DBS Information</h4>
+                            <span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full font-semibold">
+                              {formData.dbsOnUpdateService || formData.dbsUpdateCode ? 'Annual Update Check' : '3-Year DBS Renewal'}
+                            </span>
+                          </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-sm font-semibold text-gray-700 mb-1">DBS Check Date</label>
+                              <label className="block text-sm font-semibold text-gray-700 mb-1">DBS Certificate Date</label>
                               <input
                                 type="date"
                                 value={formData.dbsDate}
@@ -2738,15 +3104,55 @@ export default function StaffManagementPage() {
                               <input
                                 type="text"
                                 value={formData.dbsUpdateCode}
-                                onChange={(e) => setFormData({ ...formData, dbsUpdateCode: e.target.value })}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setFormData({
+                                    ...formData,
+                                    dbsUpdateCode: val,
+                                    dbsOnUpdateService: val.trim() ? true : formData.dbsOnUpdateService
+                                  });
+                                }}
                                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 font-mono"
                               />
                             </div>
                           </div>
 
+                          {/* Update Service Enrolment Toggle & Last Checked */}
+                          <div className="p-4 bg-indigo-50/60 rounded-xl border border-indigo-100 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-sm font-bold text-indigo-950">DBS On Update System</p>
+                                <p className="text-xs text-indigo-700">Flagged annually (every 1 year) instead of 3-year certificate renewal</p>
+                              </div>
+                              <input
+                                type="checkbox"
+                                checked={formData.dbsOnUpdateService}
+                                onChange={(e) => setFormData({ ...formData, dbsOnUpdateService: e.target.checked })}
+                                className="w-5 h-5 text-[#224fa6] rounded focus:ring-[#224fa6]"
+                              />
+                            </div>
+
+                            {formData.dbsOnUpdateService && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-indigo-100 animate-in fade-in">
+                                <div>
+                                  <label className="block text-xs font-semibold text-indigo-950 mb-1">Last Online Check Date</label>
+                                  <input
+                                    type="date"
+                                    value={formData.dbsLastCheckedDate}
+                                    onChange={(e) => setFormData({ ...formData, dbsLastCheckedDate: e.target.value })}
+                                    className="w-full px-3 py-2 border border-indigo-200 rounded-lg focus:ring-2 focus:ring-[#224fa6] bg-white text-gray-900 text-sm"
+                                  />
+                                </div>
+                                <div className="text-xs text-indigo-700 flex items-center pt-3">
+                                  <span>ℹ️ Check due annually (12 months from this check date).</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
                           {/* Live DBS Indicator */}
                           {(() => {
-                            const dbs = getDbsStatus(formData.dbsDate);
+                            const dbs = getDbsStatus(formData.dbsDate, formData.dbsOnUpdateService, formData.dbsLastCheckedDate, formData.dbsUpdateCode);
                             return (
                               <div className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
                                 dbs.color === 'green' ? 'bg-green-50 text-green-800 border-green-200' :
@@ -2754,8 +3160,8 @@ export default function StaffManagementPage() {
                                 dbs.color === 'red' ? 'bg-red-50 text-red-800 border-red-200' :
                                 'bg-gray-50 text-gray-600 border-gray-200'
                               }`}>
-                                <span className="font-bold">Status: {dbs.label}</span>
-                                {dbs.expiryDate && <span>3-Year Expiry Date: {dbs.expiryDate}</span>}
+                                <span className="font-bold">Status: {dbs.label} ({dbs.rule})</span>
+                                {dbs.expiryDate && <span>Next Due: <strong>{dbs.expiryDate}</strong></span>}
                               </div>
                             );
                           })()}
@@ -2857,9 +3263,32 @@ export default function StaffManagementPage() {
                             </div>
                           </div>
 
+                          {/* Driving Licence Expiry Date */}
+                          {formData.drivingLicenceValid && (
+                            <div className="p-4 bg-blue-50/40 rounded-xl border border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in">
+                              <div className="w-full sm:max-w-xs">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Driving Licence Expiry Date</label>
+                                <input
+                                  type="date"
+                                  value={formData.drivingLicenceExpiryDate}
+                                  onChange={(e) => setFormData({ ...formData, drivingLicenceExpiryDate: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm"
+                                />
+                              </div>
+                              {(() => {
+                                const exp = getExpiryStatus(formData.drivingLicenceExpiryDate);
+                                return (
+                                  <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${exp.badge}`}>
+                                    Licence Status: <strong>{exp.label}</strong>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          )}
+
                           {formData.ownCar && (
                             <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100 space-y-3">
-                              <h5 className="text-xs font-bold text-[#224fa6] uppercase tracking-wider">Vehicle Details</h5>
+                              <h5 className="text-xs font-bold text-[#224fa6] uppercase tracking-wider">Vehicle Details & MOT</h5>
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                 <div>
                                   <label className="block text-xs font-semibold text-gray-700 mb-1">Make</label>
@@ -2898,6 +3327,27 @@ export default function StaffManagementPage() {
                                   />
                                 </div>
                               </div>
+
+                              {/* MOT Expiry Input */}
+                              <div className="pt-2 border-t border-blue-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                                <div className="w-full sm:max-w-xs">
+                                  <label className="block text-xs font-semibold text-gray-700 mb-1">MOT Expiry Date</label>
+                                  <input
+                                    type="date"
+                                    value={formData.motExpiryDate}
+                                    onChange={(e) => setFormData({ ...formData, motExpiryDate: e.target.value })}
+                                    className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm"
+                                  />
+                                </div>
+                                {(() => {
+                                  const exp = getExpiryStatus(formData.motExpiryDate);
+                                  return (
+                                    <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${exp.badge}`}>
+                                      MOT Status: <strong>{exp.label}</strong>
+                                    </div>
+                                  );
+                                })()}
+                              </div>
                             </div>
                           )}
 
@@ -2928,6 +3378,29 @@ export default function StaffManagementPage() {
                               />
                             </div>
                           </div>
+
+                          {/* Business Insurance Expiry Date */}
+                          {formData.businessInsurance && (
+                            <div className="p-4 bg-green-50/40 rounded-xl border border-green-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in fade-in">
+                              <div className="w-full sm:max-w-xs">
+                                <label className="block text-xs font-semibold text-gray-700 mb-1">Business Insurance Expiry Date</label>
+                                <input
+                                  type="date"
+                                  value={formData.businessInsuranceExpiryDate}
+                                  onChange={(e) => setFormData({ ...formData, businessInsuranceExpiryDate: e.target.value })}
+                                  className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm"
+                                />
+                              </div>
+                              {(() => {
+                                const exp = getExpiryStatus(formData.businessInsuranceExpiryDate);
+                                return (
+                                  <div className={`px-3 py-2 rounded-lg border text-xs font-medium ${exp.badge}`}>
+                                    Insurance Status: <strong>{exp.label}</strong>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}

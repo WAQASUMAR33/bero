@@ -79,8 +79,11 @@ export default function ServiceUserFinancesCard({ serviceSeekerId, serviceUserNa
             {/* Agreement Rates & Payment Responsibilities */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-gray-50 rounded-xl border border-gray-200 text-xs">
               <div>
-                <span className="text-[10px] uppercase font-bold text-gray-400 block">Rent Rate</span>
-                <span className="font-bold text-gray-900 text-sm">{formatCurrency(profile.rentAmount)} / wk</span>
+                <span className="text-[10px] uppercase font-bold text-gray-400 block">Rent Rate (PCM)</span>
+                <span className="font-bold text-gray-900 text-sm">{formatCurrency(profile.rentAmount)} / mo</span>
+                <span className="text-[10px] text-blue-700 block font-medium">
+                  {formatCurrency((parseFloat(profile.rentAmount || 0) * 12) / 52)} / wk eq.
+                </span>
                 <span className="text-[10px] text-gray-500 block">Resp: {profile.rentPaymentResponsibility || 'Not Specified'}</span>
               </div>
               <div>
@@ -96,7 +99,19 @@ export default function ServiceUserFinancesCard({ serviceSeekerId, serviceUserNa
               <div>
                 <span className="text-[10px] uppercase font-bold text-gray-400 block">Support Responsibility</span>
                 <span className="font-bold text-gray-900 text-sm">{profile.supportPaymentResponsibility || 'Local Authority'}</span>
-                <span className="text-[10px] text-gray-500 block">Night: {profile.sleepingNight ? 'Yes' : 'No'}</span>
+                <span className="text-[10px] text-gray-500 block">
+                  Night: {profile.sleepingNight ? `Yes (${formatCurrency(profile.costPerNight)}/sh)` : 'No'}
+                </span>
+                {profile.fundingPaymentStatus && (
+                  <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                    profile.fundingPaymentStatus === 'ON_HOLD' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
+                    profile.fundingPaymentStatus === 'STOPPED' ? 'bg-gray-100 text-gray-700 border border-gray-300' :
+                    'bg-green-100 text-green-800 border border-green-200'
+                  }`}>
+                    {profile.fundingPaymentStatus === 'ON_HOLD' ? `Hold: ${profile.paymentHoldReason || 'Hospital'}` :
+                     profile.fundingPaymentStatus === 'STOPPED' ? 'Stopped' : 'Payment Live'}
+                  </span>
+                )}
               </div>
             </div>
 

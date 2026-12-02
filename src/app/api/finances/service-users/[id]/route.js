@@ -40,6 +40,7 @@ export async function GET(request, { params }) {
           property: seeker.address || '',
           movedInDate: seeker.admission?.startDate ? new Date(seeker.admission.startDate) : null,
           rentAmount: 0,
+          rentFrequency: 'PCM',
           rentPaymentResponsibility: 'Housing Benefit',
           utilitiesPerWeek: 0,
           utilitiesPaymentResponsibility: 'Service User',
@@ -71,9 +72,12 @@ export async function GET(request, { params }) {
     if (ledgers.length === 0) {
       const generatedWeeks = get52WeeksForYear(targetYear);
       
-      const defaultSupportDue = profile.costPerWeek || (profile.supportHoursPerDay && profile.costPerHour ? profile.supportHoursPerDay * profile.costPerHour * 7 : 0);
+      const hourlySupportDue = profile.costPerWeek || (profile.supportHoursPerDay && profile.costPerHour ? profile.supportHoursPerDay * profile.costPerHour * 7 : 0);
+      const nightSupportDue = profile.sleepingNight ? (profile.nightCostPerWeek || (profile.costPerNight || 0) * 7) : 0;
+      const defaultSupportDue = Math.round((hourlySupportDue + nightSupportDue) * 100) / 100;
       const defaultUtilitiesDue = profile.utilitiesPerWeek || 0;
-      const defaultRentDue = profile.rentAmount || 0;
+      // Rent is Per Calendar Month (PCM): calculate weekly equivalent for the 52-week ledger
+      const defaultRentDue = profile.rentAmount ? Math.round(((profile.rentAmount * 12) / 52) * 100) / 100 : 0;
 
       const createData = generatedWeeks.map(w => ({
         profileId: profile.id,
@@ -206,6 +210,7 @@ export async function PUT(request, { params }) {
           property: profileData.property || '',
           movedInDate: movedIn,
           rentAmount: parseFloat(profileData.rentAmount) || 0,
+          rentFrequency: profileData.rentFrequency || 'PCM',
           rentPaymentResponsibility: profileData.rentPaymentResponsibility || '',
           utilitiesPerWeek: parseFloat(profileData.utilitiesPerWeek) || 0,
           utilitiesPaymentResponsibility: profileData.utilitiesPaymentResponsibility || '',
@@ -216,6 +221,10 @@ export async function PUT(request, { params }) {
           costPerNight: parseFloat(profileData.costPerNight) || 0,
           nightCostPerWeek: parseFloat(profileData.nightCostPerWeek) || 0,
           supportPaymentResponsibility: profileData.supportPaymentResponsibility || '',
+          fundingPaymentStatus: profileData.fundingPaymentStatus || 'ACTIVE',
+          paymentHoldReason: profileData.paymentHoldReason || null,
+          paymentHoldStartDate: profileData.paymentHoldStartDate ? new Date(profileData.paymentHoldStartDate) : null,
+          paymentHoldEndDate: profileData.paymentHoldEndDate ? new Date(profileData.paymentHoldEndDate) : null,
           rentCarriedForward: parseFloat(profileData.rentCarriedForward) || 0,
           utilitiesCarriedForward: parseFloat(profileData.utilitiesCarriedForward) || 0,
           supportCarriedForward: parseFloat(profileData.supportCarriedForward) || 0,
@@ -225,6 +234,7 @@ export async function PUT(request, { params }) {
           property: profileData.property,
           movedInDate: movedIn,
           rentAmount: profileData.rentAmount !== undefined ? parseFloat(profileData.rentAmount) || 0 : undefined,
+          rentFrequency: profileData.rentFrequency !== undefined ? profileData.rentFrequency : undefined,
           rentPaymentResponsibility: profileData.rentPaymentResponsibility,
           utilitiesPerWeek: profileData.utilitiesPerWeek !== undefined ? parseFloat(profileData.utilitiesPerWeek) || 0 : undefined,
           utilitiesPaymentResponsibility: profileData.utilitiesPaymentResponsibility,
@@ -235,6 +245,10 @@ export async function PUT(request, { params }) {
           costPerNight: profileData.costPerNight !== undefined ? parseFloat(profileData.costPerNight) || 0 : undefined,
           nightCostPerWeek: profileData.nightCostPerWeek !== undefined ? parseFloat(profileData.nightCostPerWeek) || 0 : undefined,
           supportPaymentResponsibility: profileData.supportPaymentResponsibility,
+          fundingPaymentStatus: profileData.fundingPaymentStatus !== undefined ? profileData.fundingPaymentStatus : undefined,
+          paymentHoldReason: profileData.paymentHoldReason !== undefined ? profileData.paymentHoldReason : undefined,
+          paymentHoldStartDate: profileData.paymentHoldStartDate ? new Date(profileData.paymentHoldStartDate) : undefined,
+          paymentHoldEndDate: profileData.paymentHoldEndDate ? new Date(profileData.paymentHoldEndDate) : undefined,
           rentCarriedForward: profileData.rentCarriedForward !== undefined ? parseFloat(profileData.rentCarriedForward) || 0 : undefined,
           utilitiesCarriedForward: profileData.utilitiesCarriedForward !== undefined ? parseFloat(profileData.utilitiesCarriedForward) || 0 : undefined,
           supportCarriedForward: profileData.supportCarriedForward !== undefined ? parseFloat(profileData.supportCarriedForward) || 0 : undefined,

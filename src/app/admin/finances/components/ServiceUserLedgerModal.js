@@ -139,10 +139,13 @@ export default function ServiceUserLedgerModal({ serviceSeekerId, onClose, onNot
   };
 
   const applyDefaultWeeklyRatesToLedger = () => {
-    if (!confirm('This will populate empty weeks with the current profile weekly rates (Support, Utilities, Rent). Continue?')) return;
-    const defaultSupport = profile.costPerWeek || (profile.supportHoursPerDay && profile.costPerHour ? profile.supportHoursPerDay * profile.costPerHour * 7 : 0);
+    if (!confirm('This will populate empty weeks with the current profile weekly rates (Support + Sleeping Nights, Utilities, Rent PCM eq.). Continue?')) return;
+    const hourlySupport = profile.costPerWeek || (profile.supportHoursPerDay && profile.costPerHour ? parseFloat(profile.supportHoursPerDay) * parseFloat(profile.costPerHour) * 7 : 0);
+    const nightSupport = profile.sleepingNight ? (parseFloat(profile.nightCostPerWeek) || (parseFloat(profile.costPerNight) || 0) * 7) : 0;
+    const defaultSupport = Math.round((hourlySupport + nightSupport) * 100) / 100;
     const defaultUtilities = profile.utilitiesPerWeek || 0;
-    const defaultRent = profile.rentAmount || 0;
+    // Rent is per calendar month (PCM) -> convert to weekly equivalent for 52-week ledger
+    const defaultRent = profile.rentAmount ? Math.round(((parseFloat(profile.rentAmount) * 12) / 52) * 100) / 100 : 0;
 
     setWeeks((prev) =>
       prev.map((w) => ({
@@ -256,7 +259,7 @@ export default function ServiceUserLedgerModal({ serviceSeekerId, onClose, onNot
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Rent (£/wk)</label>
+                        <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Rent (£ / month - PCM)</label>
                         <input
                           type="number"
                           step="0.01"
@@ -265,6 +268,11 @@ export default function ServiceUserLedgerModal({ serviceSeekerId, onClose, onNot
                           className="w-full border rounded px-2 py-1 font-mono"
                           placeholder="0.00"
                         />
+                        {parseFloat(profile.rentAmount) > 0 && (
+                          <span className="text-[10px] text-blue-700 block mt-0.5 font-medium">
+                            Weekly Eq: {formatCurrency((parseFloat(profile.rentAmount) * 12) / 52)}/wk
+                          </span>
+                        )}
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Rent Payment Resp.</label>
@@ -341,8 +349,11 @@ export default function ServiceUserLedgerModal({ serviceSeekerId, onClose, onNot
                         <span className="font-semibold text-gray-800">{formatDate(profile.movedInDate)}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-gray-400 block">Rent Rate</span>
-                        <span className="font-bold text-gray-900">{formatCurrency(profile.rentAmount)} / wk</span>
+                        <span className="text-[10px] uppercase font-bold text-gray-400 block">Rent Rate (PCM)</span>
+                        <span className="font-bold text-gray-900">{formatCurrency(profile.rentAmount)} / mo</span>
+                        <span className="text-[10px] text-blue-700 font-medium block">
+                          {formatCurrency((parseFloat(profile.rentAmount || 0) * 12) / 52)} / wk eq.
+                        </span>
                         <span className="text-[10px] text-gray-500 block">({profile.rentPaymentResponsibility || 'HB'})</span>
                       </div>
                       <div>
@@ -360,9 +371,28 @@ export default function ServiceUserLedgerModal({ serviceSeekerId, onClose, onNot
                         <span className="font-semibold text-gray-800">{profile.sleepingNight ? 'Yes' : 'No'}</span>
                         {profile.sleepingNight && <span className="text-[10px] text-gray-500 block">{formatCurrency(profile.costPerNight)}/night</span>}
                       </div>
-                      <div className="sm:col-span-2">
-                        <span className="text-[10px] uppercase font-bold text-gray-400 block">Support Responsibility</span>
-                        <span className="font-semibold text-gray-800">{profile.supportPaymentResponsibility || 'Local Authority'}</span>
+                      <div className="sm:col-span-2 flex flex-col justify-between">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-gray-400 block">Support Responsibility</span>
+                          <span className="font-semibold text-gray-800">{profile.supportPaymentResponsibility || 'Local Authority'}</span>
+                        </div>
+                        {profile.fundingPaymentStatus && (
+                          <div className="mt-1">
+                            {profile.fundingPaymentStatus === 'ON_HOLD' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                ⏸ Payment Held ({profile.paymentHoldReason || 'Hospital Admission'})
+                              </span>
+                            ) : profile.fundingPaymentStatus === 'STOPPED' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-700 border border-gray-300">
+                                ⏹ Funding Stopped
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-green-50 text-green-700 border border-green-200">
+                                ▶ Payment Live (Active)
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

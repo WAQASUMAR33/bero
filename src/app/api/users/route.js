@@ -170,6 +170,8 @@ export async function POST(request) {
       // Sheet 1: Compliance & Right to Work
       dbsDate,
       dbsUpdateCode,
+      dbsOnUpdateService,
+      dbsLastCheckedDate,
       sponsorshipStatus,
       shareCode,
       visaExpiryDate,
@@ -182,13 +184,16 @@ export async function POST(request) {
       gpDetails,
       // Sheet 2: Staff Driving Details
       drivingLicenceValid,
+      drivingLicenceExpiryDate,
       ownCar,
       carMake,
       carModel,
       carColour,
       carRegistration,
       carInsuranceVerified,
-      businessInsurance
+      businessInsurance,
+      businessInsuranceExpiryDate,
+      motExpiryDate
     } = body;
 
     // Convert and derive username if missing
@@ -296,6 +301,8 @@ export async function POST(request) {
         // Sheet 1: Compliance & Right to Work
         dbsDate: parseDate(dbsDate),
         dbsUpdateCode: dbsUpdateCode || null,
+        dbsOnUpdateService: Boolean(dbsOnUpdateService),
+        dbsLastCheckedDate: parseDate(dbsLastCheckedDate),
         sponsorshipStatus: sponsorshipStatus || null,
         shareCode: shareCode || null,
         visaExpiryDate: parseDate(visaExpiryDate),
@@ -308,6 +315,7 @@ export async function POST(request) {
         gpDetails: gpDetails || null,
         // Sheet 2: Staff Driving Details
         drivingLicenceValid: Boolean(drivingLicenceValid),
+        drivingLicenceExpiryDate: parseDate(drivingLicenceExpiryDate),
         ownCar: Boolean(ownCar),
         carMake: carMake || null,
         carModel: carModel || null,
@@ -315,6 +323,8 @@ export async function POST(request) {
         carRegistration: carRegistration || null,
         carInsuranceVerified: Boolean(carInsuranceVerified),
         businessInsurance: Boolean(businessInsurance),
+        businessInsuranceExpiryDate: parseDate(businessInsuranceExpiryDate),
+        motExpiryDate: parseDate(motExpiryDate),
         permissions: {
           create: uniquePermissions.map(permission => ({
             key: permission

@@ -178,7 +178,7 @@ export default function ServiceUserFinancesHub({ onNotification }) {
                   <tr>
                     <th className="py-3 px-4">Resident</th>
                     <th className="py-3 px-3">Property</th>
-                    <th className="py-3 px-3">Rent Rate</th>
+                    <th className="py-3 px-3">Rent Rate (PCM)</th>
                     <th className="py-3 px-3">Utilities</th>
                     <th className="py-3 px-3">Support</th>
                     <th className="py-3 px-3 text-right">Rent Owing</th>
@@ -212,7 +212,10 @@ export default function ServiceUserFinancesHub({ onNotification }) {
                         <p className="text-[10px] text-gray-400">In: {formatDate(u.movedInDate)}</p>
                       </td>
                       <td className="py-3 px-3">
-                        <p className="font-semibold text-gray-900">{formatCurrency(u.rentAmount)}/wk</p>
+                        <p className="font-semibold text-gray-900">{formatCurrency(u.rentAmount)}/mo</p>
+                        <p className="text-[10px] text-blue-700 font-medium">
+                          {formatCurrency((parseFloat(u.rentAmount || 0) * 12) / 52)}/wk eq.
+                        </p>
                         <p className="text-[10px] text-gray-500">{u.rentPaymentResponsibility}</p>
                       </td>
                       <td className="py-3 px-3">
@@ -221,7 +224,19 @@ export default function ServiceUserFinancesHub({ onNotification }) {
                       </td>
                       <td className="py-3 px-3">
                         <p className="font-semibold text-gray-900">{u.supportHoursPerDay}h @ {formatCurrency(u.costPerHour)}</p>
+                        {u.sleepingNight && (
+                          <p className="text-[10px] text-indigo-700 font-semibold">
+                            + Sleep: {formatCurrency(u.costPerNight)}/night
+                          </p>
+                        )}
                         <p className="text-[10px] text-gray-500">{u.supportPaymentResponsibility}</p>
+                        {u.fundingPaymentStatus && u.fundingPaymentStatus !== 'ACTIVE' && (
+                          <span className={`inline-block mt-0.5 px-1.5 py-0.2 text-[9px] font-bold rounded ${
+                            u.fundingPaymentStatus === 'ON_HOLD' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'
+                          }`}>
+                            {u.fundingPaymentStatus === 'ON_HOLD' ? `Hold: ${u.paymentHoldReason || 'Hospital'}` : 'Stopped'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold text-blue-900">{formatCurrency(u.rent.totalOwing)}</td>
                       <td className="py-3 px-3 text-right font-mono font-semibold text-amber-800">{formatCurrency(u.utilities.totalOwing)}</td>

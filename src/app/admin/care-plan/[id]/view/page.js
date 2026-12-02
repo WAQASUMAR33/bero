@@ -190,7 +190,10 @@ export default function CarePlanViewPage() {
           if (contactsRes.ok && !signal.aborted) setContacts(await contactsRes.json() || []);
           if (documentsRes.ok && !signal.aborted) setDocuments(await documentsRes.json() || []);
           if (confidentialNotesRes.ok && !signal.aborted) setConfidentialNotes(await confidentialNotesRes.json() || []);
-          if (fundingRes.ok && !signal.aborted) setFunding(await fundingRes.json() || []);
+          if (fundingRes.ok && !signal.aborted) {
+            const fundingJson = await fundingRes.json();
+            setFunding(fundingJson.fundings || (Array.isArray(fundingJson) ? fundingJson : []));
+          }
           if (calendarVisitsRes.ok && !signal.aborted) setCalendarVisits(await calendarVisitsRes.json() || []);
           if (calendarMeetingsRes.ok && !signal.aborted) setCalendarMeetings(await calendarMeetingsRes.json() || []);
           if (outcomesRes.ok && !signal.aborted) setOutcomes(await outcomesRes.json() || []);
@@ -629,28 +632,87 @@ export default function CarePlanViewPage() {
 
           {/* Funding */}
           {funding.length > 0 && (
-            <SectionCard title="Funding">
+            <SectionCard title="Funding & Care Package Value">
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Source</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Percentage</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Contract Number</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Payment Type</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Funding Source</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Rate (£/hr)</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Hours / Day</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Sleeping Night</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Weekly Value</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Payment Status</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase">Contract / Notes</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
-                    {funding.map((fund) => (
-                      <tr key={fund.id}>
-                        <td className="px-4 py-3 text-sm text-gray-900">{fund.fundingSource?.name || '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-900">{fund.percentageSplit ? `${fund.percentageSplit}%` : '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-900">{fund.contractNumber || '-'}</td>
-                        <td className="px-4 py-3 text-sm text-gray-900">{fund.paymentType || '-'}</td>
-                      </tr>
-                    ))}
+                    {funding.map((fund) => {
+                      const h = parseFloat(fund.hoursPerDay) || 0;
+                      const r = parseFloat(fund.hourlyRate) || 0;
+                      const sn = fund.hasSleepingNight ? (parseFloat(fund.sleepingNightRate) || 0) : 0;
+                      const weekly = ((h * r) + sn) * 7;
+
+                      return (
+                        <tr key={fund.id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 text-sm font-semibold text-gray-900">
+                            {fund.fundingSource?.name || 'Local Authority'}
+                          </td>
+                          <td className="px-4 py-3 text-sm font-bold text-gray-900 font-mono">
+                            {r > 0 ? `£${r.toFixed(2)}/hr` : '-'}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-800 font-medium">
+                            {h > 0 ? `${h} hrs/day` : '-'}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-gray-800">
+                            {fund.hasSleepingNight ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                Yes (£{sn.toFixed(2)}/sh)
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">No</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-sm font-bold text-[#224fa6] font-mono">
+                            {weekly > 0 ? `£${weekly.toFixed(2)}/wk` : '-'}
+                          </td>
+                          <td className="px-4 py-3 text-sm">
+                            {fund.status === 'ON_HOLD' ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                ⏸ On Hold: {fund.holdReason || 'Hospital Admission'}
+                              </span>
+                            ) : fund.status === 'STOPPED' ? (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-300">
+                                ⏹ Stopped
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-200">
+                                ▶ Active & Live
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-gray-500">
+                            {fund.contractNumber && <span className="block font-mono">Contract: {fund.contractNumber}</span>}
+                            {fund.costNotes && <span className="block italic">{fund.costNotes}</span>}
+                            {!fund.contractNumber && !fund.costNotes && '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
+              </div>
+              <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
+                <span className="text-xs text-gray-500">
+                  Funding values link directly to Service User Finances and 52-week ledger in real time.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/admin/service-users/${serviceSeekerId}/admission`)}
+                  className="px-3 py-1.5 bg-[#224fa6] hover:bg-[#1a3d85] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                >
+                  Edit Funded Hours in Admission
+                </button>
               </div>
             </SectionCard>
           )}

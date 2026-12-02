@@ -62,6 +62,19 @@ export async function GET(request, { params }) {
         },
         pdps: {
           orderBy: { createdAt: 'desc' }
+        },
+        documents: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            uploader: {
+              select: { id: true, firstName: true, lastName: true }
+            }
+          }
+        },
+        onboardingProfile: {
+          include: {
+            documents: true
+          }
         }
       }
     });
@@ -165,6 +178,8 @@ export async function PUT(request, { params }) {
       // Sheet 1: Compliance & Right to Work
       dbsDate,
       dbsUpdateCode,
+      dbsOnUpdateService,
+      dbsLastCheckedDate,
       sponsorshipStatus,
       shareCode,
       visaExpiryDate,
@@ -181,13 +196,16 @@ export async function PUT(request, { params }) {
       gpDetails,
       // Sheet 2: Staff Driving Details
       drivingLicenceValid,
+      drivingLicenceExpiryDate,
       ownCar,
       carMake,
       carModel,
       carColour,
       carRegistration,
       carInsuranceVerified,
-      businessInsurance
+      businessInsurance,
+      businessInsuranceExpiryDate,
+      motExpiryDate
     } = body;
 
     // Check if user exists
@@ -276,6 +294,8 @@ export async function PUT(request, { params }) {
     // Sheet 1: Compliance & Right to Work
     if (dbsDate !== undefined) updateData.dbsDate = parseDate(dbsDate);
     if (dbsUpdateCode !== undefined) updateData.dbsUpdateCode = dbsUpdateCode || null;
+    if (dbsOnUpdateService !== undefined) updateData.dbsOnUpdateService = Boolean(dbsOnUpdateService);
+    if (dbsLastCheckedDate !== undefined) updateData.dbsLastCheckedDate = parseDate(dbsLastCheckedDate);
     if (sponsorshipStatus !== undefined) updateData.sponsorshipStatus = sponsorshipStatus || null;
     if (shareCode !== undefined) updateData.shareCode = shareCode || null;
     if (visaExpiryDate !== undefined) updateData.visaExpiryDate = parseDate(visaExpiryDate);
@@ -294,6 +314,7 @@ export async function PUT(request, { params }) {
 
     // Sheet 2: Staff Driving Details
     if (drivingLicenceValid !== undefined) updateData.drivingLicenceValid = Boolean(drivingLicenceValid);
+    if (drivingLicenceExpiryDate !== undefined) updateData.drivingLicenceExpiryDate = parseDate(drivingLicenceExpiryDate);
     if (ownCar !== undefined) updateData.ownCar = Boolean(ownCar);
     if (carMake !== undefined) updateData.carMake = carMake || null;
     if (carModel !== undefined) updateData.carModel = carModel || null;
@@ -301,6 +322,8 @@ export async function PUT(request, { params }) {
     if (carRegistration !== undefined) updateData.carRegistration = carRegistration || null;
     if (carInsuranceVerified !== undefined) updateData.carInsuranceVerified = Boolean(carInsuranceVerified);
     if (businessInsurance !== undefined) updateData.businessInsurance = Boolean(businessInsurance);
+    if (businessInsuranceExpiryDate !== undefined) updateData.businessInsuranceExpiryDate = parseDate(businessInsuranceExpiryDate);
+    if (motExpiryDate !== undefined) updateData.motExpiryDate = parseDate(motExpiryDate);
 
     // Only hash and update password if provided
     if (password && password.trim() !== '') {

@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
+import { syncFundingToFinances } from '@/lib/fundingFinanceSync';
 export async function GET(request, { params }) {
   try {
     const token = request.headers.get('authorization')?.replace('Bearer ', '');
@@ -218,6 +219,13 @@ export async function PUT(request, { params }) {
 
     // touch updatedBy on parent for audit
     await prisma.serviceSeeker.update({ where: { id: serviceSeekerId }, data: { updatedById: decoded.userId } });
+
+    // Sync to finances if needed
+    try {
+      await syncFundingToFinances(serviceSeekerId, { retrospective: true });
+    } catch (fErr) {
+      console.warn('Admission finance sync warning:', fErr);
+    }
 
     return NextResponse.json(saved, { status: 200 });
   } catch (error) {

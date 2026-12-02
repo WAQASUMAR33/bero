@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { 
   Users, 
+  UserPlus,
   ClipboardCheck, 
   Award, 
   Clock, 
@@ -12,6 +13,7 @@ import {
 
 const TABS = [
   { id: 'staff', label: 'Staff Overview', icon: Users, path: '/admin/staff-management' },
+  { id: 'onboarding', label: 'Staff Onboarding', icon: UserPlus, path: '/admin/staff/onboarding' },
   { id: 'supervisions', label: 'Supervisions', icon: ClipboardCheck, path: '/admin/staff/supervisions' },
   { id: 'appraisals', label: 'Appraisals', icon: Award, path: '/admin/staff/appraisals' },
   { id: 'probation', label: 'Probation Reviews', icon: Clock, path: '/admin/staff/probation' },
@@ -32,7 +34,7 @@ export default function StaffNavTabs({ activeTab, onTabChange }) {
 
   return (
     <div className="mb-6 bg-white p-1.5 sm:p-2 rounded-2xl border border-gray-200/90 shadow-sm w-full">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 sm:gap-2 w-full">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2 w-full">
         {TABS.map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;

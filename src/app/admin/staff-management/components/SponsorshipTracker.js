@@ -65,10 +65,68 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
     return { code: 'IN_DATE', label: 'IN DATE (VALID)', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200 font-bold' };
   };
 
-  const getDbsStatus = (dateStr) => {
-    if (!dateStr) return { label: 'Not Set', badge: 'bg-gray-100 text-gray-500' };
+  // Rule: DBS on Update System -> flagged annually (every 1 year). Other DBS -> flagged every 3 years.
+  const getDbsStatus = (dateStr, onUpdateService, lastCheckedDateStr, updateCode) => {
+    const isUpdate = Boolean(onUpdateService || (updateCode && updateCode.trim() !== ''));
+
+    if (isUpdate) {
+      const checkDateStr = lastCheckedDateStr || dateStr;
+      if (!checkDateStr) {
+        return {
+          code: 'EXPIRING_SOON',
+          isUpdateService: true,
+          label: 'ANNUAL CHECK DUE',
+          rule: 'Update Service (Annual)',
+          nextDue: null,
+          badge: 'bg-amber-100 text-amber-800 border-amber-200 font-bold',
+        };
+      }
+      const checkDate = new Date(checkDateStr);
+      if (isNaN(checkDate.getTime())) {
+        return { code: 'NONE', isUpdateService: true, label: 'Invalid Date', rule: 'Update Service (Annual)', nextDue: null, badge: 'bg-gray-100 text-gray-500' };
+      }
+
+      const nextDue = new Date(checkDate);
+      nextDue.setFullYear(nextDue.getFullYear() + 1);
+
+      const warningDate = new Date(nextDue);
+      warningDate.setDate(warningDate.getDate() - 30);
+
+      if (now >= nextDue) {
+        return {
+          code: 'EXPIRED',
+          isUpdateService: true,
+          label: 'ANNUAL CHECK OVERDUE',
+          rule: 'Update Service (Annual)',
+          nextDue,
+          badge: 'bg-red-100 text-red-700 border-red-200 font-bold',
+        };
+      }
+      if (now >= warningDate) {
+        const daysLeft = Math.ceil((nextDue - now) / (1000 * 60 * 60 * 24));
+        return {
+          code: 'EXPIRING_SOON',
+          isUpdateService: true,
+          label: `CHECK DUE IN ${daysLeft}D`,
+          rule: 'Update Service (Annual)',
+          nextDue,
+          badge: 'bg-amber-100 text-amber-700 border-amber-200 font-bold',
+        };
+      }
+      return {
+        code: 'IN_DATE',
+        isUpdateService: true,
+        label: 'UPDATE SVC (IN DATE)',
+        rule: 'Update Service (Annual)',
+        nextDue,
+        badge: 'bg-emerald-100 text-emerald-700 border-emerald-200 font-bold',
+      };
+    }
+
+    // Standard DBS (flagged every 3 years)
+    if (!dateStr) return { code: 'NONE', isUpdateService: false, label: 'Not Set', rule: 'Standard (3-Year)', nextDue: null, badge: 'bg-gray-100 text-gray-500' };
     const date = new Date(dateStr);
-    if (isNaN(date.getTime())) return { label: 'Invalid Date', badge: 'bg-gray-100 text-gray-500' };
+    if (isNaN(date.getTime())) return { code: 'NONE', isUpdateService: false, label: 'Invalid Date', rule: 'Standard (3-Year)', nextDue: null, badge: 'bg-gray-100 text-gray-500' };
 
     const expiry = new Date(date);
     expiry.setFullYear(expiry.getFullYear() + 3);
@@ -77,12 +135,12 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
     warningDate.setMonth(warningDate.getMonth() - 6);
 
     if (now >= expiry) {
-      return { label: 'EXPIRED (3+ YRS)', badge: 'bg-red-100 text-red-700 border-red-200 font-bold' };
+      return { code: 'EXPIRED', isUpdateService: false, label: 'EXPIRED (3+ YRS)', rule: 'Standard (3-Year)', nextDue: expiry, badge: 'bg-red-100 text-red-700 border-red-200 font-bold' };
     }
     if (now >= warningDate) {
-      return { label: 'EXPIRING (<6 MOS)', badge: 'bg-amber-100 text-amber-700 border-amber-200 font-bold' };
+      return { code: 'EXPIRING_SOON', isUpdateService: false, label: 'EXPIRING (<6 MOS)', rule: 'Standard (3-Year)', nextDue: expiry, badge: 'bg-amber-100 text-amber-700 border-amber-200 font-bold' };
     }
-    return { label: 'IN DATE', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200 font-bold' };
+    return { code: 'IN_DATE', isUpdateService: false, label: 'IN DATE', rule: 'Standard (3-Year)', nextDue: expiry, badge: 'bg-emerald-100 text-emerald-700 border-emerald-200 font-bold' };
   };
 
   // KPI Calculations
@@ -91,6 +149,7 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
   let expiringSoonVisas = 0;
   let inDateVisas = 0;
   let settledOrCitizen = 0;
+  let dbsFlaggedCount = 0;
 
   staff.forEach(s => {
     const isCitizen = nonSponsoredRoles.includes(s.sponsorshipStatus);
@@ -103,6 +162,10 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
       else if (v.code === 'EXPIRING_SOON') expiringSoonVisas++;
       else if (v.code === 'IN_DATE') inDateVisas++;
     }
+    const dbs = getDbsStatus(s.dbsDate, s.dbsOnUpdateService, s.dbsLastCheckedDate, s.dbsUpdateCode);
+    if (dbs.code === 'EXPIRED' || dbs.code === 'EXPIRING_SOON') {
+      dbsFlaggedCount++;
+    }
   });
 
   const filteredStaff = staff.filter(s => {
@@ -111,6 +174,7 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
     const matchesSearch = name.includes(searchTerm.toLowerCase()) || (s.shareCode && s.shareCode.toLowerCase().includes(searchTerm.toLowerCase()));
     
     const vStatus = getVisaStatus(s.visaExpiryDate, s.sponsorshipStatus);
+    const dStatus = getDbsStatus(s.dbsDate, s.dbsOnUpdateService, s.dbsLastCheckedDate, s.dbsUpdateCode);
     const isCitizen = nonSponsoredRoles.includes(s.sponsorshipStatus);
 
     let matchesFilter = true;
@@ -122,6 +186,8 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
       matchesFilter = vStatus.code === 'EXPIRING_SOON';
     } else if (filterCategory === 'EXPIRED') {
       matchesFilter = vStatus.code === 'EXPIRED';
+    } else if (filterCategory === 'DBS_FLAGGED') {
+      matchesFilter = dStatus.code === 'EXPIRED' || dStatus.code === 'EXPIRING_SOON';
     }
 
     return matchesSearch && matchesFilter;
@@ -138,7 +204,7 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
       </div>
 
       {/* EXPIRED & EXPIRING ALERT BANNERS */}
-      {(expiredVisas > 0 || expiringSoonVisas > 0) && (
+      {(expiredVisas > 0 || expiringSoonVisas > 0 || dbsFlaggedCount > 0) && (
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-3 text-amber-900 text-xs">
           <svg className="w-5 h-5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -146,10 +212,11 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
           <div className="flex-1">
             <span className="font-bold">Compliance Warning: </span>
             {expiredVisas > 0 && <span className="text-red-700 font-bold">{expiredVisas} visa(s) EXPIRED. </span>}
-            {expiringSoonVisas > 0 && <span>{expiringSoonVisas} visa(s) expiring within 3 months. Verify right-to-work extensions.</span>}
+            {expiringSoonVisas > 0 && <span>{expiringSoonVisas} visa(s) expiring within 3 months. </span>}
+            {dbsFlaggedCount > 0 && <span className="text-red-700 font-bold">{dbsFlaggedCount} DBS check(s) due or overdue (Annual Update Service / 3-Year Renewal).</span>}
           </div>
           <button
-            onClick={() => setFilterCategory(expiredVisas > 0 ? 'EXPIRED' : 'EXPIRING_SOON')}
+            onClick={() => setFilterCategory(expiredVisas > 0 ? 'EXPIRED' : dbsFlaggedCount > 0 ? 'DBS_FLAGGED' : 'EXPIRING_SOON')}
             className="underline font-bold hover:text-amber-950"
           >
             Filter Flagged
@@ -230,6 +297,7 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
             <option value="SPONSORED">Sponsored Staff Only</option>
             <option value="EXPIRING_SOON">Visa Expiring in &lt;3 Months</option>
             <option value="EXPIRED">Visa Expired</option>
+            <option value="DBS_FLAGGED">DBS Due / Overdue ({dbsFlaggedCount})</option>
             <option value="CITIZEN">British/Irish/Settled</option>
           </select>
         </div>
@@ -266,7 +334,7 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
               <tbody className="divide-y divide-gray-200">
                 {filteredStaff.map(s => {
                   const visaStatus = getVisaStatus(s.visaExpiryDate, s.sponsorshipStatus);
-                  const dbsStatus = getDbsStatus(s.dbsDate);
+                  const dbsStatus = getDbsStatus(s.dbsDate, s.dbsOnUpdateService, s.dbsLastCheckedDate, s.dbsUpdateCode);
                   return (
                     <tr key={s.id} className="hover:bg-blue-50/30 transition-colors">
                       <td className="py-3.5 px-4 font-bold text-gray-900">
@@ -294,12 +362,22 @@ export default function SponsorshipTracker({ currentUser, onViewStaff }) {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-gray-700">
-                        {s.dbsDate ? new Date(s.dbsDate).toLocaleDateString() : '—'}
+                        <div>{s.dbsDate ? new Date(s.dbsDate).toLocaleDateString() : '—'}</div>
+                        {s.dbsLastCheckedDate && (
+                          <div className="text-[10px] text-indigo-600 font-medium">
+                            Checked: {new Date(s.dbsLastCheckedDate).toLocaleDateString()}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className={`px-2.5 py-1 rounded-full text-[10px] tracking-wider uppercase border ${dbsStatus.badge}`}>
-                          {dbsStatus.label}
-                        </span>
+                        <div className="flex flex-col gap-0.5">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] tracking-wider uppercase border w-max ${dbsStatus.badge}`}>
+                            {dbsStatus.label}
+                          </span>
+                          <span className="text-[10px] text-gray-500">
+                            {dbsStatus.rule}{dbsStatus.nextDue ? ` • Due ${dbsStatus.nextDue.toLocaleDateString()}` : ''}
+                          </span>
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-gray-700">
                         {s.contractedHours ? `${s.contractedHours} hrs` : '—'}

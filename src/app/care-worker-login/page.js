@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 
 export default function CareWorkerLoginPage() {
     const [formData, setFormData] = useState({
-        email: '',
-        password: '',
+        email: 'care2@gamil.com',
+        password: '786@786',
     });
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);

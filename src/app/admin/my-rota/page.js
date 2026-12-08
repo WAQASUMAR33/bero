@@ -87,9 +87,11 @@ export default function MyRotaPage() {
   };
 
   const processLanes = (shiftsForDay) => {
+    if (!Array.isArray(shiftsForDay)) return [];
     const lanes = [];
     const result = [];
     shiftsForDay.forEach(shift => {
+      if (!shift?.startTime || !shift?.endTime) return;
       const [startH, startM] = shift.startTime.split(':').map(Number);
       let [endH, endM] = shift.endTime.split(':').map(Number);
       let startMins = startH * 60 + startM;
@@ -166,6 +168,8 @@ export default function MyRotaPage() {
           return false;
       }
     });
+
+    return matchingShifts;
   };
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -194,6 +198,7 @@ export default function MyRotaPage() {
 
   // Calculate total hours
   const totalHours = shifts.reduce((acc, shift) => {
+    if (!shift?.startTime || !shift?.endTime) return acc;
     const [startHour, startMin] = shift.startTime.split(':').map(Number);
     const [endHour, endMin] = shift.endTime.split(':').map(Number);
     let hours = endHour - startHour;

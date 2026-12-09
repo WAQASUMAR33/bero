@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import RapidTechProBadge from '../../components/RapidTechProBadge';
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({
@@ -89,8 +90,11 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="relative z-10 text-sm text-slate-400 font-medium">
-          © {new Date().getFullYear()} New Beeru. All rights reserved.
+        <div className="relative z-10 flex flex-col gap-4">
+          <RapidTechProBadge variant="card" className="self-start" />
+          <div className="text-sm text-slate-400 font-medium">
+            © {new Date().getFullYear()} New Beeru. All rights reserved.
+          </div>
         </div>
       </div>
 
@@ -201,6 +205,10 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="pt-4 flex justify-center lg:justify-start">
+            <RapidTechProBadge variant="card" />
+          </div>
         </div>
       </div>
     </div>

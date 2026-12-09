@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import RapidTechProBadge from '../../components/RapidTechProBadge';
 
 export default function CareWorkerLoginPage() {
     const [formData, setFormData] = useState({
@@ -219,10 +220,13 @@ export default function CareWorkerLoginPage() {
                     </div>
                 </div>
 
-                {/* Copyright/Footer */}
-                <p className="text-center text-xs text-slate-400 mt-8 font-medium">
-                    © {new Date().getFullYear()} Beeru Care Systems. All rights reserved.
-                </p>
+                {/* RAPIDTECHPRO Branding & Copyright Footer */}
+                <div className="mt-6 flex flex-col items-center gap-3">
+                    <RapidTechProBadge variant="card" />
+                    <p className="text-center text-xs text-slate-400 font-medium">
+                        © {new Date().getFullYear()} Beeru Care Systems. All rights reserved.
+                    </p>
+                </div>
             </div>
         </div>
     );

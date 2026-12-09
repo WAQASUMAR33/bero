@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAllUserPermissions } from '@/lib/permissions';
+import RapidTechProBadge from '@/components/RapidTechProBadge';
 
 export default function Sidebar({ user }) {
   const [activeItem, setActiveItem] = useState('Dashboard');
@@ -887,6 +888,10 @@ export default function Sidebar({ user }) {
             </button>
           </div>
         )}
+        {/* RAPIDTECHPRO Branding */}
+        <div className="mt-2">
+          <RapidTechProBadge variant="sidebar" />
+        </div>
       </div>
     </aside>
   );

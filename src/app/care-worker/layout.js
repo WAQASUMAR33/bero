@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import PushNotificationToggle from '@/components/PushNotificationToggle';
+import RapidTechProBadge from '@/components/RapidTechProBadge';
 
 export default function CareWorkerLayout({ children }) {
     const pathname = usePathname();
@@ -281,6 +282,9 @@ export default function CareWorkerLayout({ children }) {
                             </div>
                         )}
                     </div>
+                    <div className="mt-3">
+                        <RapidTechProBadge variant="sidebar" />
+                    </div>
                 </div>
             </aside>
 
@@ -308,10 +312,11 @@ export default function CareWorkerLayout({ children }) {
                         </div>
                     </div>
 
-                    <div className="hidden lg:block">
+                    <div className="hidden lg:flex items-center gap-4">
                         <h1 className="text-2xl font-bold text-gray-900">
                             {navItems.find(i => i.href === pathname)?.name || 'Dashboard'}
                         </h1>
+                        <RapidTechProBadge variant="header" />
                     </div>
 
                     <div className="flex items-center space-x-3">
@@ -428,8 +433,14 @@ export default function CareWorkerLayout({ children }) {
                 </header>
 
                 {/* Content */}
-                <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
-                    {children}
+                <main className="flex-1 p-4 lg:p-8 overflow-y-auto flex flex-col">
+                    <div className="flex-1">{children}</div>
+                    <footer className="mt-8 pt-4 border-t border-gray-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p className="text-xs text-gray-400 font-medium">
+                            © {new Date().getFullYear()} Beeru Care Worker Portal
+                        </p>
+                        <RapidTechProBadge variant="footer" />
+                    </footer>
                 </main>
             </div>
 

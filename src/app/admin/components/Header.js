@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Inbox from './Inbox';
 import EmergencyAlert from './EmergencyAlert';
 import PushNotificationToggle from '@/components/PushNotificationToggle';
+import RapidTechProBadge from '@/components/RapidTechProBadge';
 
 const PAGE_TITLES = {
   '/admin': 'Dashboard',
@@ -366,9 +367,10 @@ export default function Header({ user }) {
   return (
     <header className="sticky top-0 bg-white/95 backdrop-blur-md shadow-xs border-b border-gray-200/90 px-6 py-3.5 z-40">
       <div className="flex items-center justify-between">
-        {/* Page Title */}
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{activeTitle}</h1>
+        {/* Page Title & RAPIDTECHPRO Brand */}
+        <div className="flex items-center gap-4 min-w-0">
+          <h1 className="text-2xl font-bold text-gray-900 truncate">{activeTitle}</h1>
+          <RapidTechProBadge variant="header" className="hidden md:inline-flex" />
         </div>
 
         {/* Search and Actions */}

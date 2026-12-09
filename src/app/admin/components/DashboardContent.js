@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import RapidTechProBadge from '@/components/RapidTechProBadge';
 
 export default function DashboardContent({ user }) {
   const [stats, setStats] = useState({
@@ -503,6 +504,14 @@ export default function DashboardContent({ user }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* RAPIDTECHPRO Development Attribution Footer */}
+      <div className="mt-8 pt-4 border-t border-gray-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p className="text-xs text-gray-400 font-medium">
+          © {new Date().getFullYear()} Beeru Sys Care Management Platform
+        </p>
+        <RapidTechProBadge variant="footer" />
       </div>
     </div>
   );

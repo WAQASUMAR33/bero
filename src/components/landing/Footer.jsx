@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Facebook, Twitter, Linkedin, Instagram, Mail, Phone, MapPin } from 'lucide-react';
+import RapidTechProBadge from '../RapidTechProBadge';
 
 export default function Footer() {
     return (
@@ -69,6 +70,7 @@ export default function Footer() {
 
                 <div className="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
                     <p className="text-slate-500 text-sm">© {new Date().getFullYear()} BEERU Systems Ltd. All rights reserved.</p>
+                    <RapidTechProBadge variant="footer" />
                     <div className="flex gap-6 text-sm">
                         <Link href="#" className="hover:text-white transition-colors">Privacy</Link>
                         <Link href="#" className="hover:text-white transition-colors">Cookies</Link>

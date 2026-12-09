@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import RapidTechProBadge from '../../components/RapidTechProBadge';
 
 export default function LoginChoice() {
     return (
@@ -58,6 +59,11 @@ export default function LoginChoice() {
                     </p>
                 </div>
             </Link>
+
+            {/* RAPIDTECHPRO Development Branding */}
+            <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+                <RapidTechProBadge variant="card" className="shadow-xl" />
+            </div>
         </div>
     );
 }
